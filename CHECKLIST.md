@@ -111,7 +111,7 @@ These are **visual prototypes with sample data**. None of them is a functional b
   Result: wizard matches the spec, or the extra steps are moved to Post · Deps: P11.1 · Priority: Medium · Scope: MVP · Done when: a decision is recorded and the wizard matches it.
   > **Beginner how-to:** Step 1: write the kept steps (layout, search engine, theme, mode) in §8. Step 2: in `frontend/views/setup.html` delete the `<div w-if="setup_current == '...'">` blocks for the other steps, and remove their names from `index.rs`. Then `weftc build` and `cargo run` and click through.
 
-- [ ] **HK.6 Make the weft path portable** — `Cargo.toml` uses absolute paths to `/home/hrmn/Projects/html_to_rust`, so the build cannot be reproduced elsewhere.
+- [x] **HK.6 Make the weft path portable** — `Cargo.toml` uses absolute paths to `/home/hrmn/Projects/html_to_rust`, so the build cannot be reproduced elsewhere.
   Result: a documented, reproducible dependency on weft · Deps: P2.2 · Priority: High · Scope: MVP · Done when: a clean checkout builds on a second machine following the README.
   > **Beginner how-to:** Clone the repo into a new empty folder elsewhere, then run `cargo build` there. If it fails on a path, replace the absolute path in `Cargo.toml` with a git URL and a pinned `rev`.
 
