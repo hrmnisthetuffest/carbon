@@ -610,8 +610,8 @@ fn workspace(id: &str, name: &str, icon: &str, color: &str, engine: &str) -> Wor
         name: name.into(),
         icon: icon.into(),
         color: color.into(),
-        engine: engine.into(),
-        engine_name: String::new(),
+        search_engine: engine.into(),
+        search_engine_name: String::new(),
         engine_label: String::new(),
         tabs: 0,
         current: false,
@@ -1012,10 +1012,10 @@ impl State {
             .workspaces
             .iter()
             .map(|w| {
-                if w.engine.is_empty() {
+                if w.search_engine.is_empty() {
                     (default_name.clone(), format!("Default · {default_name}"))
                 } else {
-                    let n = self.engine_name_of(&w.engine);
+                    let n = self.engine_name_of(&w.search_engine);
                     (n.clone(), n)
                 }
             })
@@ -1023,7 +1023,7 @@ impl State {
         for (w, (name, label)) in self.workspaces.iter_mut().zip(names) {
             w.current = w.id == now;
             w.tabs = self.all_tabs.iter().filter(|t| t.ws == w.id).count();
-            w.engine_name = name;
+            w.search_engine_name = name;
             w.engine_label = label;
         }
         if let Some(w) = self.workspaces.iter().find(|w| w.current) {
@@ -1078,7 +1078,7 @@ impl State {
 
     /// The engine used by the current workspace: its own choice, else the default.
     fn current_engine_id(&self) -> String {
-        let own = self.workspaces.iter().find(|w| w.current).map(|w| w.engine.clone()).unwrap_or_default();
+        let own = self.workspaces.iter().find(|w| w.current).map(|w| w.search_engine.clone()).unwrap_or_default();
         if own.is_empty() { self.default_engine.clone() } else { own }
     }
 
@@ -1275,7 +1275,7 @@ impl State {
     pub fn set_engine(&mut self, id: &str) {
         let ws = self.ws.clone();
         if let Some(w) = self.workspaces.iter_mut().find(|w| w.id == ws) {
-            w.engine = id.into();
+            w.search_engine = id.into();
         }
         self.refresh();
     }
@@ -1413,8 +1413,8 @@ impl State {
                 self.default_engine = self.engines[0].id.clone();
             }
             for w in self.workspaces.iter_mut() {
-                if w.engine == gone {
-                    w.engine.clear();
+                if w.search_engine == gone {
+                    w.search_engine.clear();
                 }
             }
         }
@@ -1456,8 +1456,8 @@ impl State {
         let mut options: Vec<String> = vec![String::new()]; // "" = use the default
         options.extend(self.engines.iter().map(|e| e.id.clone()));
         if let Some(w) = self.workspaces.iter_mut().find(|w| w.id == ws_id) {
-            let at = options.iter().position(|o| *o == w.engine).unwrap_or(0);
-            w.engine = options[(at + 1) % options.len()].clone();
+            let at = options.iter().position(|o| *o == w.search_engine).unwrap_or(0);
+            w.search_engine = options[(at + 1) % options.len()].clone();
         }
         self.refresh();
     }
