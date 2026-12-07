@@ -99,7 +99,7 @@ These are **visual prototypes with sample data**. None of them is a functional b
 - [ ] **HK.2 Fix stale references** — `README.md` and `frontend/index.rs` (section 8 header) refer to `views/config.html`, which does not exist.
   Result: docs match files · Deps: none · Priority: Low · Scope: MVP · Done when: grep for `views/config.html` returns nothing.
 
-- [ ] **HK.3 Decide the package name** — `Cargo.toml` says `oxide`, the product is `carbon`.
+- [*] **HK.3 Decide the package name** — `Cargo.toml` says `oxide`, the product is `carbon`.
   Result: one name used in the crate, binary and window title · Deps: none · Priority: Low · Scope: MVP · Done when: name is decided and applied.
 
 - [ ] **HK.4 Rename the search-engine field** — `Workspace.engine` and `engine_name` mean *search* engine, which can be confused with the browser engine. The spec requires the two to stay separate.
