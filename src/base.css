@@ -1,0 +1,17 @@
+/* Weft base stylesheet: applied before your CSS, so anything here can be overridden. */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; }
+body {
+  /* Symbol and emoji fonts come before the generic family so characters the UI font lacks
+     (✕, ✓, arrows, emoji) fall back to a font that has them, notably on macOS. */
+  font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans", "DejaVu Sans", "Apple Symbols", "Zapf Dingbats", "Arial Unicode MS",
+    "Segoe UI Symbol", "Noto Sans Symbols 2", "Apple Color Emoji", "Segoe UI Emoji",
+    "Noto Color Emoji", sans-serif;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #1f2328;
+  background: #ffffff;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.55; }

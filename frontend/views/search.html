@@ -1,0 +1,75 @@
+<!--
+  ==========================================================================================
+  SEARCH ENGINES SCREEN  (views/search.html)       logic: index.rs, section 7
+  ==========================================================================================
+  Three boxes:
+    1. The engine list      one row per engine: default dot, name, shortcut, URL, move, remove
+    2. Add a search engine  a small form with validation messages
+    3. Per workspace        each workspace can use its own engine (click to cycle)
+  Under them: a test line that shows the URL the default engine would open.
+
+  The shortcut and URL boxes are bound with w-model="e.kw" / "e.url". "e" is the row of the
+  w-for loop, so typing edits that engine directly. The address bar chips in the browser read
+  the same list, so a change here shows up there straight away.
+  ==========================================================================================
+-->
+<div class="cr screen" class:light="is_light" style="{root_style}">
+
+  <!-- header: back button + title -->
+  <div class="sh">
+    <button class="btn" onclick="show_browser()">← Back to browser</button>
+    <h1 class="st">Search engines</h1>
+    <div class="grow"></div>
+    <span class="muted">Type a shortcut before your search, like <span class="mono">!k cats</span>, to use that engine once.</span>
+  </div>
+
+  <div class="sbody">
+
+    <!-- ---------- 1. engine list ---------- -->
+    <div class="panel">
+      <div class="ptitle">Engines</div>
+      <div class="erow ehead">
+        <span class="ecol-dot"></span><span class="ecol-name">Name</span><span class="ecol-kw">Shortcut</span><span class="grow">Address (use %s for the search)</span><span class="ecol-act"></span>
+      </div>
+
+      <!-- one row per engine. i = the row number, passed to the move/remove handlers -->
+      <div class="erow" w-for="(e, i) in engines">
+        <!-- the round button = "make this the default". Filled when it is the default. -->
+        <button class="rdot" class:on="e.is_default" onclick="set_default_engine(e.id)" aria-label="Make default"></button>
+        <span class="ecol-name"><b>{e.name}</b> <span class="tag">{e.tag}</span></span>
+        <input class="fld mono ecol-kw" w-model="e.kw" aria-label="Shortcut">
+        <input class="fld mono grow" w-model="e.url" aria-label="Address">
+        <span class="ecol-act">
+          <button class="btn sm" onclick="move_engine_up(i)" aria-label="Move up">↑</button>
+          <button class="btn sm" onclick="move_engine_down(i)" aria-label="Move down">↓</button>
+          <button class="btn sm" onclick="remove_engine(i)">Remove</button>
+        </span>
+      </div>
+    </div>
+
+    <!-- ---------- 2. add a search engine ---------- -->
+    <div class="panel">
+      <div class="ptitle">Add a search engine</div>
+      <div class="erow">
+        <input class="fld" placeholder="Name" w-model="new_name" aria-label="Name">
+        <input class="fld mono" placeholder="!shortcut" w-model="new_kw" aria-label="Shortcut">
+        <input class="fld mono grow" placeholder="https://example.com/search?q=%s" w-model="new_url" aria-label="Address">
+        <button class="btn pri" onclick="add_engine()">Add engine</button>
+      </div>
+      <!-- green when it worked, red when the form was wrong -->
+      <div class="msg" class:ok="new_ok" class:bad="!new_ok">{new_msg}</div>
+    </div>
+
+    <!-- ---------- 3. per workspace ---------- -->
+    <div class="panel">
+      <div class="ptitle">Per workspace</div>
+      <div class="erow" w-for="r in ws_engine_rows">
+        <span class="ecol-name"><b>{r.name}</b></span>
+        <!-- click to step through: (default) → each engine → back to (default) -->
+        <button class="btn" onclick="cycle_workspace_engine(r.id)">{r.engine}</button>
+      </div>
+    </div>
+
+    <div class="muted mono">test: "carbon browser" → {engine_test}</div>
+  </div>
+</div>

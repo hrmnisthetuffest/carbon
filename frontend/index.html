@@ -1,0 +1,41 @@
+<!--
+  ==========================================================================================
+  CARBON: the window  (frontend/index.html)
+  ==========================================================================================
+  This file is tiny on purpose. It sets the window title and size, loads the fonts and the
+  stylesheet, and shows ONE screen.
+
+  The page is a "shell": a top bar and a row of up to three slots (left, main, right). Each
+  slot is a w-view tag, which shows the file views/<name>.html where <name> comes from a
+  method in index.rs (v_top, v_left, v_main, v_right). A slot always needs a file to exist, so
+  "none" (views/none.html, which is empty) means "leave this slot empty".
+
+  Most screens only use the main slot. State.screen (index.rs) picks it:
+
+      browser   views/browser.html   the browser itself (starts here)
+      setup     views/setup.html     Initial setup wizard
+      config    views/config.html    Carbon Config (swap parts, theme, accent...)
+      bonds     views/bonds.html     Carbon Bonds (module store)
+      search    views/search.html    Search engines
+
+  Config also fills the other slots (config-top, config-left, config-right) and keeps the real
+  browser in the middle as its live preview.
+
+  To open a screen from any page:  onclick="show_screen('config')"
+  To add a new screen: create views/<name>.html, then add it to v_main() in index.rs.
+  ==========================================================================================
+-->
+<title>Carbon</title>
+<meta name="window-size" content="1200x760">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="style.css">
+
+<!-- The shell: a top bar (only Config uses it) and a row of up to three views. -->
+<div class="shell">
+  <w-view is="v_top"></w-view>
+  <div class="shell-body">
+    <w-view is="v_left"></w-view>
+    <w-view is="v_main"></w-view>
+    <w-view is="v_right"></w-view>
+  </div>
+</div>

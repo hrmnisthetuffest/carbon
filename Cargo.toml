@@ -1,0 +1,28 @@
+[package]
+name = "oxide"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+weft = { path = "/home/hrmn/Projects/html_to_rust" }  # blitz engine
+# gpui = "0.2.2"  # off: blitz engine
+
+# GPUI and its dependencies are much faster with optimisation; they rarely rebuild.
+[profile.dev.package."*"]
+opt-level = 2
+
+# `cargo build --release`: fast and small. `weftc build --production` goes further.
+[profile.release]
+opt-level = 3
+lto = "thin"
+panic = "abort"
+strip = true
+
+[patch.crates-io.blitz-dom]  # blitz engine
+path = "/home/hrmn/Projects/html_to_rust/vendor/blitz-dom"  # blitz engine
+
+[patch.crates-io.blitz-paint]  # blitz engine
+path = "/home/hrmn/Projects/html_to_rust/vendor/blitz-paint"  # blitz engine
+
+[package.metadata.weft]
+engine = "blitz"

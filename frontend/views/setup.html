@@ -1,0 +1,190 @@
+<!--
+  ==========================================================================================
+  INITIAL SETUP SCREEN  (views/setup.html)         logic: index.rs, section 10
+  ==========================================================================================
+  The first-run wizard. ONE step is shown at a time. Which step is decided by `setup_current`
+  (a method in index.rs that returns "welcome", "mode", "layout", ...). Each block below is
+  wrapped in w-if="setup_current == 'name'", so to add or edit a step, find its block here
+  and its name in `setup_steps()` in index.rs.
+
+  Steps (the mode you pick on step 2 adds or removes some):
+    welcome  mode  layout  engine  [comps]  look  [privacy]  [net]  [mods]  review  install  done
+
+  The footer (dots, Back, Continue) is always the same. Nothing is installed for real: the
+  install step is a progress bar driven by on_tick() in index.rs.
+  ==========================================================================================
+-->
+<div class="cr screen" class:light="is_light" style="{root_style}">
+
+  <div class="sh">
+    <button class="btn" onclick="show_browser()">← Back to browser</button>
+    <h1 class="st">Initial setup</h1>
+    <div class="grow"></div>
+    <span class="muted">{setup_step_label}</span>
+  </div>
+
+  <div class="sbody wiz">
+
+    <!-- ---------- welcome ---------- -->
+    <div w-if="setup_current == 'welcome'" class="wstep">
+      <h2 class="wh">Welcome to Carbon</h2>
+      <p class="muted">A browser you can take apart. This takes a few minutes, and you can change everything later in Carbon Config.</p>
+    </div>
+
+    <!-- ---------- mode: how many questions to ask ---------- -->
+    <div w-if="setup_current == 'mode'" class="wstep">
+      <h2 class="wh">How much do you want to choose?</h2>
+      <div class="grid2">
+        <button class="mcard" class:on="m.selected" w-for="m in setup_modes" onclick="setup_set_mode(m.value)">
+          <b>{m.name}</b><span class="muted">{m.desc}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ---------- layout: vertical or horizontal ---------- -->
+    <div w-if="setup_current == 'layout'" class="wstep">
+      <h2 class="wh">Choose a layout</h2>
+      <div class="grid2">
+        <!-- these buttons change the real layout, so the preview on the Look step matches -->
+        <button class="mcard" class:on="m.selected" w-for="m in setup_layouts" onclick="set_layout(m.value)">
+          <b>{m.name}</b><span class="muted">{m.desc}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ---------- engine: rendering engine + default search engine ---------- -->
+    <div w-if="setup_current == 'engine'" class="wstep">
+      <h2 class="wh">Browser engine</h2>
+      <div class="grid2">
+        <button class="mcard" class:on="m.selected" w-for="m in setup_backends" onclick="setup_set_backend(m.value)">
+          <b>{m.name}</b><span class="muted">{m.desc}</span>
+        </button>
+      </div>
+      <h2 class="wh">Default search engine</h2>
+      <div class="chips">
+        <button class="btn" class:on="e.is_default" w-for="e in engines" onclick="set_default_engine(e.id)">{e.name}</button>
+      </div>
+    </div>
+
+    <!-- ---------- comps: the 8 core components (Advanced and up) ---------- -->
+    <div w-if="setup_current == 'comps'" class="wstep">
+      <h2 class="wh">Core components</h2>
+      <p class="muted">Pick a provider for each one. Continue unlocks when every switched-on component has one.</p>
+
+      <div class="panel comp" w-for="c in setup_comp_rows">
+        <div class="erow">
+          <div class="grow"><b>{c.name}</b><div class="muted">{c.desc}</div></div>
+          <span class="state" class:inst="c.status_set">{c.status}</span>
+          <!-- optional components (Sync, Translation) have an On/Off switch -->
+          <button class="btn on" w-if="c.optional && c.on" onclick="setup_toggle_on(c.id)">On</button>
+          <button class="btn" w-if="c.optional && !c.on" onclick="setup_toggle_on(c.id)">Off</button>
+          <button class="btn" w-if="c.on" onclick="setup_toggle_open(c.id)">{c.button}</button>
+        </div>
+
+        <!-- open row: the provider list -->
+        <div class="provs" w-if="c.open">
+          <button class="opt" class:on="p.chosen" w-for="p in c.providers" onclick="setup_pick_provider(c.id, p.name)">
+            <span class="optn"><b>{p.name}</b> <span class="tag">{p.tag}</span> <span class="tag rec" w-if="p.rec">{p.rec}</span></span>
+            <span class="muted">{p.desc}</span>
+          </button>
+
+          <button class="btn" w-if="!c.adding" onclick="setup_add_open(c.id)">+ Add other option</button>
+          <!-- the little "add your own" form -->
+          <div class="erow" w-if="c.adding">
+            <input class="fld" placeholder="Name" w-model="add_name" aria-label="Name">
+            <input class="fld grow" placeholder="Package ID or URL" w-model="add_url" aria-label="Package ID or URL">
+            <button class="btn pri" onclick="setup_add_save(c.id)">Add</button>
+            <button class="btn" onclick="setup_add_cancel()">Cancel</button>
+          </div>
+          <div class="msg bad" w-if="c.adding">{add_msg}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- look: theme, accent, density, with a live preview ---------- -->
+    <div w-if="setup_current == 'look'" class="wstep">
+      <h2 class="wh">Appearance</h2>
+      <div class="lookrow">
+        <div class="lookopts">
+          <!-- every button changes the REAL settings (theme, accent, text size, corners) -->
+          <div class="frow" w-for="r in setup_look_rows">
+            <span class="lbl">{r.name}</span>
+            <span class="seg"><button class="btn" class:on="o.selected" w-for="o in r.options" onclick="setup_choose(r.key, o.name)">{o.name}</button></span>
+          </div>
+        </div>
+        <!-- a little drawing of the browser that follows the layout / theme / accent / density -->
+        <div class="mock" class:mh="is_horizontal">
+          <div class="mock-nav"><i class="mock-dot"></i><i class="mock-dot"></i><i class="mock-line"></i><i class="mock-line short"></i><i class="mock-line"></i></div>
+          <div class="mock-page"><div class="mock-h"></div><i class="mock-line wide"></i><i class="mock-line wide"></i><i class="mock-line short"></i><div class="mock-btn">Button</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- privacy (Advanced and up) ---------- -->
+    <div w-if="setup_current == 'privacy'" class="wstep">
+      <h2 class="wh">Privacy</h2>
+      <div class="frow" w-for="r in setup_privacy_rows">
+        <span class="lbl">{r.name}</span>
+        <span class="seg"><button class="btn" class:on="o.selected" w-for="o in r.options" onclick="setup_choose(r.key, o.name)">{o.name}</button></span>
+      </div>
+    </div>
+
+    <!-- ---------- net: proxy + DNS (Tinkerer and NERD) ---------- -->
+    <div w-if="setup_current == 'net'" class="wstep">
+      <h2 class="wh">Networking</h2>
+      <div class="frow" w-for="r in setup_net_rows">
+        <span class="lbl">{r.name}</span>
+        <span class="seg"><button class="btn" class:on="o.selected" w-for="o in r.options" onclick="setup_choose(r.key, o.name)">{o.name}</button></span>
+      </div>
+      <!-- these two boxes only show when Manual proxy / Custom DNS is chosen -->
+      <input class="fld mono" w-if="setup_manual_proxy" placeholder="proxy.example:8080" w-model="proxy_host" aria-label="Proxy host">
+      <input class="fld mono" w-if="setup_custom_doh" placeholder="https://dns.example/dns-query" w-model="doh_url" aria-label="DNS over HTTPS address">
+    </div>
+
+    <!-- ---------- mods: starter mods (Advanced and up) ---------- -->
+    <div w-if="setup_current == 'mods'" class="wstep">
+      <h2 class="wh">Starter mods</h2>
+      <p class="muted">Optional. Each one lists what it is allowed to do. You can add or remove mods later in Carbon Bonds.</p>
+      <div class="grid2">
+        <button class="mcard" class:on="m.selected" w-for="m in setup_mods" onclick="setup_toggle_mod(m.id)">
+          <span class="optn"><b>{m.name}</b> <span class="tag">{m.cat}</span></span>
+          <span class="muted">{m.desc}</span>
+          <span class="perm" class:warnt="m.warn">{m.perm}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ---------- review ---------- -->
+    <div w-if="setup_current == 'review'" class="wstep">
+      <h2 class="wh">Review</h2>
+      <div class="panel">
+        <div class="kv" w-for="r in setup_summary"><span class="lbl">{r.k}</span><span>{r.v}</span></div>
+      </div>
+      <!-- NERD mode also shows the settings file that would be written -->
+      <div class="panel" w-if="setup_is_nerd">
+        <div class="ptitle">carbon.toml</div>
+        <pre class="mono tomlbox">{setup_toml}</pre>
+      </div>
+    </div>
+
+    <!-- ---------- install: fake progress bar ---------- -->
+    <div w-if="setup_current == 'install'" class="wstep">
+      <h2 class="wh">{install_title}</h2>
+      <div class="bar big"><div class="bar-in" style="{install_bar}"></div></div>
+      <p class="muted">{install_stage} · {install_pct}%</p>
+    </div>
+
+    <!-- ---------- done ---------- -->
+    <div w-if="setup_current == 'done'" class="wstep">
+      <h2 class="wh">Carbon is ready.</h2>
+      <p class="muted">Nothing was installed. This is a design prototype.</p>
+    </div>
+  </div>
+
+  <!-- ================= footer: progress dots, Back, Continue ================= -->
+  <div class="wfoot">
+    <button class="btn" disabled="{setup_back_disabled}" onclick="setup_back()">Back</button>
+    <div class="grow dots"><i class="pdot" class:on="d.done" w-for="d in setup_dots"></i></div>
+    <button class="btn pri" disabled="{setup_next_disabled}" onclick="setup_next()">{setup_next_label}</button>
+  </div>
+</div>

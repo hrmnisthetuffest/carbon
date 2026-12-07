@@ -1,0 +1,3240 @@
+<!--
+  ==========================================================================================
+  CARBON: the window  (frontend/index.html)
+  ==========================================================================================
+  This file is tiny on purpose. It sets the window title and size, loads the fonts and the
+  stylesheet, and shows ONE screen.
+
+  The page is a "shell": a top bar and a row of up to three slots (left, main, right). Each
+  slot is a w-view tag, which shows the file views/<name>.html where <name> comes from a
+  method in index.rs (v_top, v_left, v_main, v_right). A slot always needs a file to exist, so
+  "none" (views/none.html, which is empty) means "leave this slot empty".
+
+  Most screens only use the main slot. State.screen (index.rs) picks it:
+
+      browser   views/browser.html   the browser itself (starts here)
+      setup     views/setup.html     Initial setup wizard
+      config    views/config.html    Carbon Config (swap parts, theme, accent...)
+      bonds     views/bonds.html     Carbon Bonds (module store)
+      search    views/search.html    Search engines
+
+  Config also fills the other slots (config-top, config-left, config-right) and keeps the real
+  browser in the middle as its live preview.
+
+  To open a screen from any page:  onclick="show_screen('config')"
+  To add a new screen: create views/<name>.html, then add it to v_main() in index.rs.
+  ==========================================================================================
+-->
+<title>Carbon</title>
+<meta name="window-size" content="1200x760">
+
+
+
+<!-- The shell: a top bar (only Config uses it) and a row of up to three views. -->
+<div class="shell">
+  <div class="w-view" w-if="v_top == 'bonds'"><!--
+  ==========================================================================================
+  CARBON BONDS SCREEN  (views/bonds.html)          logic: index.rs, section 9
+  ==========================================================================================
+  A make-believe module store. Nothing is downloaded: it only flips flags in index.rs.
+  (All listings are sample data. They are not real packages.)
+
+  Layout:
+    LEFT    views (Discover / Installed / Updates) and categories
+    MIDDLE  search box, tier filter, the Featured card, and the grid of module cards
+    RIGHT   details of the selected module + Install / Update / Remove
+
+  How it works: the lists are `&self` methods in index.rs (bonds_items, bonds_detail ...).
+  They filter the module list using bonds_view / bonds_cat / bonds_tier / bonds_query, so
+  typing in the search box filters live.
+  ==========================================================================================
+-->
+<div class="cr screen" class:light="is_light" style="{root_style}">
+
+  <div class="sh">
+    <button class="btn" onclick="show_browser()">← Back to browser</button>
+    <h1 class="st">Carbon Bonds</h1>
+    <div class="grow"></div>
+    <span class="note">All listings are sample data for this design. Not real packages.</span>
+  </div>
+
+  <div class="cols">
+
+    <!-- ================= LEFT: views + categories ================= -->
+    <div class="panel colL">
+      <button class="node" class:on="v.current" w-for="v in bonds_views" onclick="bonds_set_view(v.name)">
+        <span>{v.name}</span><small>{v.count}</small>
+      </button>
+      <div class="ptitle gap">Categories</div>
+      <button class="node" class:on="c.current" w-for="c in bonds_cats" onclick="bonds_set_cat(c.name)"><span>{c.name}</span></button>
+    </div>
+
+    <!-- ================= MIDDLE: search, filters, cards ================= -->
+    <div class="colM">
+      <div class="erow">
+        <input class="fld grow" placeholder="Search modules" w-model="bonds_query" aria-label="Search modules">
+        <span class="seg">
+          <button class="btn" class:on="t.current" w-for="t in bonds_tiers" onclick="bonds_set_tier(t.name)">{t.name}</button>
+        </span>
+      </div>
+
+      <!-- Featured banner: only on the plain Discover view -->
+      <button class="panel feat" w-if="bonds_show_featured" onclick="bonds_select(bonds_featured.id)">
+        <span class="tag">Featured</span>
+        <b class="ft">{bonds_featured.name}</b>
+        <span class="muted">{bonds_featured.desc}</span>
+        <span class="muted">{bonds_featured.state}</span>
+      </button>
+
+      <!-- the grid. Each card is a button that opens its details on the right. -->
+      <div class="grid2">
+        <button class="mcard" class:on="m.current" w-for="m in bonds_items" onclick="bonds_select(m.id)">
+          <span class="optn"><b>{m.name}</b> <span class="tag">{m.tier}</span></span>
+          <span class="muted">{m.desc}</span>
+          <span class="mfoot"><span class="muted">{m.slot}</span><span class="grow"></span><span class="state" class:inst="m.installed">{m.state}</span></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ================= RIGHT: details ================= -->
+    <div class="panel colR2">
+      <div class="ft">{bonds_detail.name}</div>
+      <div class="optn"><span class="tag">{bonds_detail.tier}</span><span class="tag">Slot: {bonds_detail.slot}</span></div>
+      <div class="muted pgap">{bonds_detail.desc}</div>
+
+      <div class="kv"><span class="lbl">Version</span><span>{bonds_detail.version}</span></div>
+      <div class="kv"><span class="lbl">Works with</span><span>{bonds_detail.compat}</span></div>
+      <div class="kv"><span class="lbl">Permissions</span><span>{bonds_detail.perms}</span></div>
+      <div class="kv"><span class="lbl">Needs</span><span>{bonds_detail.deps}</span></div>
+      <div class="kv"><span class="lbl">Conflicts with</span><span>{bonds_detail.conf}</span></div>
+
+      <!-- warning: another module holds the slot, or the module is experimental -->
+      <div class="note" w-if="bonds_detail.warn">{bonds_detail.warn_text}</div>
+
+      <div class="ptitle gap">Options</div>
+      <button class="kv optrow" w-for="o in bonds_detail.options" onclick="bonds_option()"><span>{o.name}</span><span class="mono">{o.value}</span></button>
+
+      <!-- action buttons: which ones show depends on installed / update state -->
+      <div class="erow gap">
+        <button class="btn pri" w-if="bonds_detail.can_install" onclick="bonds_install()">{bonds_detail.install_label}</button>
+        <button class="btn pri" w-if="bonds_detail.can_update" onclick="bonds_update()">Update</button>
+        <button class="btn" w-if="bonds_detail.installed" onclick="bonds_remove()">Remove</button>
+      </div>
+      <div class="muted">{bonds_note}</div>
+    </div>
+  </div>
+</div>
+</div><div class="w-view" w-if="v_top == 'browser'"><!--
+  ==========================================================================================
+  BROWSER SCREEN  (views/browser.html)
+  ==========================================================================================
+  The main browser window. It is also used as the live preview inside Config and Setup,
+  so everything here follows the shared look settings (theme, accent, text size, radius).
+
+  Page map (top to bottom):
+    1. VERTICAL layout:   left sidebar (tabs, pinned tabs, workspaces) or the collapsed rail
+    2. HORIZONTAL layout: tab strip along the top
+    3. MAIN column:       toolbar + bookmarks (horizontal only), page area, side panel
+    4. STATUS bar:        the "Resource monitor" mod
+    5. OVERLAYS:          address bar, main menu, workspace manager, tab palette
+
+  Classes on the root element switch the "mods" on (see style.css, section MODS):
+    .horz  horizontal layout      .term  terminal navigation      .tree  tree tabs
+  Data comes from index.rs (section 6, BROWSER). Handlers are plain function calls.
+  ==========================================================================================
+-->
+<div class="cr" class:light="is_light" class:horz="is_horizontal" class:term="mod_nav == 'terminal'" class:tree="mod_tabs == 'tree'" style="{root_style}">
+
+  <!-- ===================== VERTICAL: sidebar ===================== -->
+  <div class="side" class:col="!sidebar_open" style="width: {sidebar_px}px" w-if="is_vertical">
+
+    <!-- expanded sidebar -->
+    <div class="side-in" w-if="sidebar_open">
+      <div class="row bar-top">
+        <button class="b" onclick="toggle_sidebar()" aria-label="Collapse sidebar"><x-icon d="M3.5 5h17v14h-17zM9.5 5v14"></x-icon></button>
+        <div class="grow"></div>
+        <button class="b" aria-label="Back"><x-icon d="M15 18l-6-6 6-6"></x-icon></button>
+        <button class="b" disabled aria-label="Forward"><x-icon d="M9 18l6-6-6-6"></x-icon></button>
+        <button class="b" class:sel="loading" onclick="reload()" aria-label="Reload"><x-icon d="M20 12a8 8 0 1 1-2.5-5.8L20 8M20 3v5h-5"></x-icon></button>
+      </div>
+
+      <button class="zurl" onclick="open_omni()" aria-label="Address and search">
+        <span class="prompt mono" w-if="mod_nav == 'terminal'">&gt;</span>
+        <x-icon-sm d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z" w-if="mod_nav != 'terminal'"></x-icon-sm>
+        <span class="h">{cur_host}</span><span class="p">{cur_path}</span>
+      </button>
+
+      <div class="pins">
+        <button class="pin" class:act="t.active" w-for="t in pinned" onclick="pick_tab(t.id)" aria-label="{t.title}"><span class="fv big">{t.fav}</span></button>
+      </div>
+
+      <div class="tabs-scroll">
+        <!-- group header: "Release 0.9", or "~/release-0.9" when Tree tabs is on -->
+        <div class="gh" class:treegh="mod_tabs == 'tree'" w-if="has_group"><i class="gdot" w-if="mod_tabs != 'tree'"></i>{group_label}</div>
+        <div class="tabr" class:act="t.active" class:dis="t.dim" class:ld="t.loading" class:err="t.error" w-for="t in group_tabs">
+          <button class="t" onclick="pick_tab(t.id)"><span class="pre mono" w-if="mod_tabs == 'tree'">{t.pre}</span><span class="fv">{t.fav}</span><span class="tt">{t.title}</span></button>
+          <button class="x" onclick="close_tab(t.id)" aria-label="Close tab"><x-icon-sm d="M18 6L6 18M6 6l12 12"></x-icon-sm></button>
+        </div>
+
+        <div class="sep"></div>
+        <button class="tabr newtab" onclick="new_tab()"><x-icon-sm d="M12 5v14M5 12h14"></x-icon-sm><span>New Tab</span></button>
+
+        <div class="tabr" class:act="t.active" class:dis="t.dim" class:ld="t.loading" class:err="t.error" w-for="t in rest_tabs">
+          <button class="t" onclick="pick_tab(t.id)"><span class="pre mono" w-if="mod_tabs == 'tree'">{t.pre}</span><span class="fv">{t.fav}</span><span class="tt">{t.title}</span></button>
+          <button class="x" onclick="close_tab(t.id)" aria-label="Close tab"><x-icon-sm d="M18 6L6 18M6 6l12 12"></x-icon-sm></button>
+        </div>
+      </div>
+
+      <div class="media" w-if="ws == 'research'">
+        <span class="fv yt">Y</span><span class="grow"></span>
+        <x-icon-sm d="M6 5v14M18 5L9 12l9 7z"></x-icon-sm>
+        <x-icon-sm d="M8 5v14M16 5v14"></x-icon-sm>
+        <x-icon-sm d="M18 5v14M6 5l9 7-9 7z"></x-icon-sm>
+      </div>
+
+      <div class="row bar-bottom">
+        <button class="b" onclick="toggle_menu()" aria-label="Main menu"><x-icon d="M4 7h16M4 12h16M4 17h16"></x-icon></button>
+        <button class="b" class:sel="panel_open" onclick="toggle_panel()" aria-label="Extensions"><x-icon d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM15.5 13v7M13 16.5h7"></x-icon></button>
+        <div class="grow"></div>
+        <button class="dot" class:sel="w.current" w-for="w in workspaces" onclick="pick_workspace(w.id)" aria-label="{w.name}"></button>
+        <div class="grow"></div>
+        <button class="b" onclick="open_ws_manager()" aria-label="Workspaces"><x-icon d="M12 5v14M5 12h14"></x-icon></button>
+      </div>
+      <button class="rz" onclick="cycle_sidebar_width()" aria-label="Resize sidebar"></button>
+    </div>
+
+    <!-- collapsed rail -->
+    <div class="rail" w-if="!sidebar_open">
+      <button class="b" onclick="toggle_sidebar()" aria-label="Expand sidebar"><x-icon d="M3.5 5h17v14h-17zM9.5 5v14"></x-icon></button>
+      <div class="gap8"></div>
+      <button class="pin rail-pin" class:act="t.active" w-for="t in ws_tabs" onclick="pick_tab(t.id)" aria-label="{t.title}"><span class="fv">{t.fav}</span></button>
+      <button class="b" onclick="new_tab()" aria-label="New tab"><x-icon d="M12 5v14M5 12h14"></x-icon></button>
+      <div class="grow"></div>
+      <button class="dot vdot" class:sel="w.current" w-for="w in workspaces" onclick="pick_workspace(w.id)" aria-label="{w.name}"></button>
+    </div>
+  </div>
+
+  <!-- ===================== HORIZONTAL: tab strip ===================== -->
+  <div class="hstrip" w-if="is_horizontal">
+    <button class="b wsb" style="color: {ws_color}" onclick="open_ws_manager()" aria-label="Workspaces">
+      <x-icon d="{ws_icon}"></x-icon><span class="wsn">{ws_name}</span><x-icon-sm d="M6 9l6 6 6-6"></x-icon-sm>
+    </button>
+    <span class="vsep"></span>
+    <div class="tabr htab" class:act="t.active" class:pinned="t.pinned" class:dis="t.dim" class:ld="t.loading" class:err="t.error" w-for="t in ws_tabs">
+      <button class="t" onclick="pick_tab(t.id)"><span class="fv">{t.fav}</span><span class="tt" w-if="!t.pinned">{t.title}</span></button>
+      <button class="x" w-if="!t.pinned" onclick="close_tab(t.id)" aria-label="Close tab"><x-icon-sm d="M18 6L6 18M6 6l12 12"></x-icon-sm></button>
+    </div>
+    <button class="b hb" onclick="new_tab()" aria-label="New tab"><x-icon d="M12 5v14M5 12h14"></x-icon></button>
+    <div class="grow"></div>
+    <button class="b hb" onclick="toggle_palette()" aria-label="Search tabs"><x-icon d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20.5 20.5l-4.6-4.6"></x-icon></button>
+  </div>
+
+  <!-- ===================== main column ===================== -->
+  <div class="main">
+
+    <!-- horizontal toolbar -->
+    <div class="tb" w-if="is_horizontal">
+      <button class="b" aria-label="Back"><x-icon d="M15 18l-6-6 6-6"></x-icon></button>
+      <button class="b" disabled aria-label="Forward"><x-icon d="M9 18l6-6-6-6"></x-icon></button>
+      <button class="b" class:sel="loading" onclick="reload()" aria-label="Reload"><x-icon d="M20 12a8 8 0 1 1-2.5-5.8L20 8M20 3v5h-5"></x-icon></button>
+      <div class="url" onclick="open_omni()">
+        <span class="prompt mono" w-if="mod_nav == 'terminal'">&gt;</span>
+        <x-icon-sm d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z" w-if="mod_nav != 'terminal'"></x-icon-sm>
+        <button class="urlbtn" aria-label="Address and search"><span class="h">{cur_host}</span><span class="p">{cur_path}</span></button>
+        <button class="eng" onclick="open_omni()" aria-label="Search engine"><span class="mono eks">{engine_key}</span>{engine_name}</button>
+      </div>
+      <!-- Minimal toolbar mod hides the next three buttons -->
+      <button class="b" w-if="mod_toolbar != 'minimal'" onclick="toggle_panel()" aria-label="Extensions"><x-icon d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM15.5 13v7M13 16.5h7"></x-icon></button>
+      <button class="b" w-if="mod_toolbar != 'minimal'" aria-label="Privacy: 12 trackers blocked"><x-icon d="M12 3l7.5 2.8v5.7c0 4.6-3.1 7.7-7.5 9.5-4.4-1.8-7.5-4.9-7.5-9.5V5.8z"></x-icon></button>
+      <button class="b" aria-label="Downloads"><x-icon d="M12 4v11M7.5 11L12 15.5 16.5 11M5 20h14"></x-icon></button>
+      <button class="b" w-if="mod_toolbar != 'minimal'" aria-label="Profile"><span class="fv avatar">A</span></button>
+      <button class="b" onclick="toggle_menu()" aria-label="Main menu"><x-icon d="M4 7h16M4 12h16M4 17h16"></x-icon></button>
+    </div>
+    <div class="bm" w-if="is_horizontal">
+      <button class="b bmb" w-for="x in bookmarks"><span class="fv tiny">{x.letter}</span>{x.a}</button>
+    </div>
+
+    <!-- content row: page + optional panels -->
+    <div class="cw">
+      <div class="card sidepanel left" w-if="panel_open && is_horizontal">
+        <div class="row ptabs"><button class="b" class:sel="p.current" w-for="p in panel_tabs" onclick="pick_panel_tab(p.key)" aria-label="{p.name}"><x-icon d="{p.icon}"></x-icon></button></div>
+        <div class="gh">{panel_title}</div>
+        <div class="li" w-for="r in panel_rows"><span class="ell">{r.a}</span><small>{r.b}</small></div>
+      </div>
+
+      <div class="pane">
+        <!-- article -->
+        <div w-if="page == 'article'">
+          <div class="pnav"><b>Field Notes</b><span>Essays</span><span>Archive</span><span>About</span></div>
+          <div class="pg">
+            <div class="hero">Illustration · sample page</div>
+            <h1>{cur_title}</h1>
+            <div class="by">Mara Ellison · 9 min read · sample article</div>
+            <p>Software gets louder when nobody is allowed to remove anything. Every release adds a button, and every button wants a place near the top. After a few years the window looks busy even when you are doing nothing at all.</p>
+            <blockquote>A quiet interface is not an empty one. It is one where each thing on screen earned its spot.</blockquote>
+            <p>We kept a simple rule while drafting the new layout: if you cannot say who needs it every day, it moves into a menu. The surprising result was that people stopped hunting for things. They knew where to look because there was less to look through.</p>
+            <p>The second rule was ownership. Anything that sits in your way should be something you can swap out, hide or rearrange without asking permission.</p>
+          </div>
+        </div>
+
+        <!-- docs -->
+        <div w-if="page == 'docs'">
+          <div class="pnav"><b>Carbon Docs</b><span>Guide</span><span>Reference</span><span>Bonds</span></div>
+          <div class="docs">
+            <div class="toc"><b>Modules</b><span>Overview</span><span>Module contracts</span><span>Slots</span><span>Permissions</span></div>
+            <div class="pg docpg">
+              <h1 class="h1s">{cur_title}</h1>
+              <p>A module fills one slot in the browser, such as the address bar or the tab list. It receives state and emits events, and never reaches into other modules.</p>
+              <code class="dcode">slot: "tabs"<br>needs: ["tabs.read", "tabs.move"]<br>emits: ["tab.select", "tab.close"]</code>
+              <p>Two modules cannot hold the same slot. Installing a second one offers to replace the first and keeps your previous setup so you can restore it.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- repo -->
+        <div w-if="page == 'repo'">
+          <div class="pnav"><b>carbon-core</b><span>Code</span><span>Issues</span><span>Pull requests</span></div>
+          <div class="pg wide">
+            <h1 class="h1s">{cur_title}</h1>
+            <div class="by">Opened by an example contributor · sample issue</div>
+            <p>When a tab group is restored after a crash, tabs lose their tree depth and come back as a flat list. Expected: depth is restored along with the group.</p>
+            <code class="dcode">1. open three tabs from a link in the first one<br>2. force quit<br>3. restore session → depth is gone</code>
+            <p>Likely related to how the tab module reports parent ids on close.</p>
+          </div>
+        </div>
+
+        <!-- search results -->
+        <div w-if="page == 'results'">
+          <div class="pnav"><b>{results_engine}</b><span>All</span><span>Images</span><span>News</span></div>
+          <div class="pg narrowpg">
+            <div class="by">Results for “{results_query}” · sample results page, not a real search</div>
+            <div class="res"><div class="u">carbon.example › docs</div><div class="tt2">Module contracts · Carbon docs</div><div class="ds">How a module fills a slot, which permissions it asks for and how replacement works.</div></div>
+            <div class="res"><div class="u">notes.example › quiet-interfaces</div><div class="tt2">On quiet interfaces</div><div class="ds">An essay on removing buttons until people stop hunting for things.</div></div>
+            <div class="res"><div class="u">ux.example › tree-tabs</div><div class="tt2">Tree-style tabs, ten years on</div><div class="ds">What worked, what did not, and why people keep coming back to them.</div></div>
+          </div>
+        </div>
+
+        <!-- new-tab page, calm version (default dashboard) -->
+        <div class="newtab-pg" w-if="page == 'newtab' && mod_dash == 'default'">
+          <div class="calm">
+            <div class="greet">Good evening</div>
+            <div class="url big-url" onclick="open_omni()"><x-icon-sm d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20.5 20.5l-4.6-4.6"></x-icon-sm><span>Search {engine_name} or enter address</span></div>
+            <div class="row tiles">
+              <button class="b tile" w-for="x in bookmarks"><span class="fv tilefv">{x.letter}</span><span class="tilet">{x.a}</span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- new-tab page, "Widget dashboard" mod: a grid of cards -->
+        <div class="newtab-pg" w-if="page == 'newtab' && mod_dash == 'widgets'">
+          <div class="wgrid">
+            <div class="card wcard">
+              <div class="wt">Bookmarks</div>
+              <div class="li" w-for="x in bookmarks"><span class="fv tiny">{x.letter}</span><span class="ell">{x.a}</span></div>
+            </div>
+            <div class="card wcard">
+              <div class="wt">Weather</div>
+              <div class="wbig">18°</div>
+              <div class="wsmall">Partly cloudy · sample data</div>
+            </div>
+            <div class="card wcard">
+              <div class="wt">Today</div>
+              <div class="li"><span class="mono">09:30</span><span>Standup</span></div>
+              <div class="li"><span class="mono">13:00</span><span>Module review</span></div>
+              <div class="li"><span class="mono">16:15</span><span>Release notes</span></div>
+            </div>
+            <div class="card wcard">
+              <div class="wt">System</div>
+              <div class="wsmall">CPU</div><div class="bar"><div class="bar-in" style="width: 22%"></div></div>
+              <div class="wsmall">Memory</div><div class="bar"><div class="bar-in" style="width: 48%"></div></div>
+              <div class="wsmall">Disk</div><div class="bar"><div class="bar-in" style="width: 61%"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- error -->
+        <div class="pg errpg" w-if="page == 'err'">
+          <h1 class="errh">This page did not load</h1>
+          <p>The connection to {cur_host} was reset. Your other tabs are unaffected.</p>
+          <button class="b try" onclick="reload()">Try again</button>
+        </div>
+
+        <!-- reader mode -->
+        <div class="reader" w-if="reader">
+          <div class="reader-in">
+            <div class="row reader-top"><span>Reader mode</span><span>Aa</span><span>9 min</span><span class="grow"></span><button class="b" onclick="close_reader()" aria-label="Close reader"><x-icon-sm d="M18 6L6 18M6 6l12 12"></x-icon-sm></button></div>
+            <h1 class="reader-h">On quiet interfaces</h1>
+            <p class="reader-p">Software gets louder when nobody is allowed to remove anything. Every release adds a button, and every button wants a place near the top.</p>
+            <p class="reader-p">We kept a simple rule while drafting the new layout: if you cannot say who needs it every day, it moves into a menu.</p>
+          </div>
+        </div>
+
+        <!-- picture in picture -->
+        <div class="pip" w-if="pip">
+          <div class="pip-body"><x-icon d="M8 5v14l11-7z"></x-icon></div>
+          <div class="row pip-bar"><span class="grow">Sample video · picture-in-picture</span><button class="b" onclick="close_pip()" aria-label="Close"><x-icon-sm d="M18 6L6 18M6 6l12 12"></x-icon-sm></button></div>
+        </div>
+      </div>
+
+      <div class="pane split" w-if="split">
+        <div class="pnav"><b>Carbon Docs</b></div>
+        <div class="pg splitpg">
+          <h1 class="h1s">Config reference</h1>
+          <p>Split view keeps two pages side by side. Drag the divider to resize, or drop a tab on either side.</p>
+          <code class="dcode">layout: "vertical"<br>search.default: "ddg"</code>
+        </div>
+      </div>
+
+      <div class="card sidepanel" w-if="panel_open && is_vertical">
+        <div class="row ptabs"><button class="b" class:sel="p.current" w-for="p in panel_tabs" onclick="pick_panel_tab(p.key)" aria-label="{p.name}"><x-icon d="{p.icon}"></x-icon></button></div>
+        <div class="gh">{panel_title}</div>
+        <div class="li" w-for="r in panel_rows"><span class="ell">{r.a}</span><small>{r.b}</small></div>
+      </div>
+    </div>
+
+    <!-- ===================== STATUS bar: "Resource monitor" mod ===================== -->
+    <div class="status mono" w-if="mod_status == 'monitor'">
+      <span>net up 14ms</span><span>mem 1.2G</span><span>cpu 6%</span><span>procs {tab_count}</span>
+      <span>12 blocked</span><span>dl 42%</span><span class="grow"></span><span>sample data</span>
+    </div>
+  </div>
+
+  <!-- ===================== overlays ===================== -->
+
+  <!-- address bar / command bar -->
+  <button class="cbk" w-if="omni_open" onclick="close_omni()" aria-label="Close"></button>
+  <div class="cbar" w-if="omni_open">
+    <div class="row cin">
+      <x-icon d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20.5 20.5l-4.6-4.6"></x-icon>
+      <input class="qin" placeholder="Search or enter address" w-model="q" onkeydown.enter="go()" onkeydown.escape="close_omni()" autofocus>
+      <button class="eng" onclick="cycle_engine()" aria-label="Change search engine"><span class="mono eks">{engine_key}</span>{engine_name}</button>
+    </div>
+    <div class="sugs">
+      <button class="li" class:f="s.focus" w-for="(s, i) in suggestions" onclick="pick_suggestion(i)">
+        <x-icon-sm d="{s.icon}"></x-icon-sm><span class="ell">{s.label}</span><small>{s.hint}</small>
+      </button>
+    </div>
+    <div class="row chiprow">
+      <span>Search with</span>
+      <button class="eng chip" class:act="c.current" w-for="c in chips" onclick="set_engine(c.key)"><span class="mono eks">{c.short}</span></button>
+    </div>
+  </div>
+
+  <!-- main menu -->
+  <button class="cbk clear" w-if="menu_open" onclick="toggle_menu()" aria-label="Close menu"></button>
+  <div class="menu" class:menu-h="is_horizontal" w-if="menu_open">
+    <div w-for="m in menu_items">
+      <hr w-if="m.rule">
+      <button class="li mi" w-if="!m.rule" onclick="menu_action(m.key)"><span>{m.label}</span><small>{m.hint}</small></button>
+    </div>
+  </div>
+
+  <!-- workspace manager -->
+  <div class="sc" w-if="ws_manager">
+    <div class="dlg">
+      <div class="row dlg-head"><b class="dlg-title">Workspaces</b><button class="b" onclick="close_ws_manager()" aria-label="Close"><x-icon d="M18 6L6 18M6 6l12 12"></x-icon></button></div>
+      <div class="row wsrow" class:cur="w.current" w-for="w in workspaces">
+        <button class="b" style="color: {w.color}" onclick="pick_workspace(w.id)" aria-label="Switch"><x-icon d="{w.icon}"></x-icon></button>
+        <div class="grow"><div class="wsname">{w.name}</div><div class="wsmeta">{w.tabs} tabs · search: {w.engine_name}</div></div>
+        <button class="b" aria-label="Rename">Rename</button>
+        <button class="b" aria-label="Icon and colour">Icon</button>
+      </div>
+      <div class="row newws"><x-icon d="M12 5v14M5 12h14"></x-icon><span>New workspace</span><span class="grow"></span><span class="newws-note">Own tabs, icon, colour, search engine and modules</span></div>
+    </div>
+  </div>
+
+  <!-- tab search palette -->
+  <div class="sc top" w-if="palette">
+    <div class="dlg pal">
+      <div class="row palhead"><x-icon d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20.5 20.5l-4.6-4.6"></x-icon><span>Search tabs, bookmarks and commands</span></div>
+      <div class="sugs">
+        <button class="li f" onclick="toggle_palette()"><span>Switch to tab…</span><small class="kbd">ctrl k</small></button>
+        <button class="li" onclick="toggle_palette()"><span>New workspace</span></button>
+        <button class="li" onclick="toggle_palette()"><span>Search with another engine</span><small class="kbd">!</small></button>
+        <button class="li" onclick="toggle_palette()"><span>Open Carbon Bonds</span></button>
+        <button class="li" onclick="toggle_palette()"><span>Open Carbon Config</span></button>
+        <button class="li" onclick="toggle_palette()"><span>Switch layout</span><small class="kbd">ctrl shift l</small></button>
+      </div>
+    </div>
+  </div>
+</div>
+</div><div class="w-view" w-if="v_top == 'config-left'"><!--
+  CARBON CONFIG: left column  (views/config-left.html)
+  The "component hierarchy": one line per slot of the browser. Clicking a line selects it
+  (config_select in index.rs) and the right column shows that slot's options.
+-->
+<div class="cr cfgwrap cfgL" class:light="is_light" style="{root_style}">
+  <div class="panel colL">
+    <div class="ptitle">Browser</div>
+    <!-- one line per slot. n.current highlights the selected one -->
+    <button class="node" class:on="n.current" w-for="n in config_tree" onclick="config_select(n.key)">
+      <span class="ell">{n.name}</span><small>{n.state}</small>
+    </button>
+  </div>
+</div>
+</div><div class="w-view" w-if="v_top == 'config-right'"><!--
+  CARBON CONFIG: right column  (views/config-right.html)      logic: index.rs, section 8
+  Three boxes: the selected slot's choices, Appearance, and the settings text.
+  Picking an option writes mod_nav / mod_tabs / mod_toolbar / mod_dash / mod_status, and
+  views/browser.html reads those fields, so the preview in the middle changes at once.
+-->
+<div class="cr cfgwrap cfgR" class:light="is_light" style="{root_style}">
+    <div class="colR">
+
+        <!-- ---- the selected slot ---- -->
+      <div class="panel">
+        <div class="ptitle">{config_title}</div>
+        <div class="muted pgap">{config_note}</div>
+
+        <!-- choices (only for slots that have mods) -->
+        <button class="opt" class:on="o.current" w-for="o in config_options" onclick="config_pick(o.value)">
+          <span class="optn"><b>{o.name}</b> <span class="tag">{o.src}</span></span>
+          <span class="muted">{o.desc}</span>
+        </button>
+
+        <!-- the Sidebar slot: show or hide the bookmarks/history panel -->
+        <button class="btn" w-if="config_is_side" onclick="toggle_panel()">{panel_button_label}</button>
+      </div>
+
+      <!-- ---- appearance ---- -->
+      <div class="panel">
+        <div class="ptitle">Appearance</div>
+
+        <div class="frow"><span class="lbl">Theme</span>
+          <span class="seg">
+            <button class="btn" class:on="is_dark" onclick="set_theme('dark')">Dark</button>
+            <button class="btn" class:on="is_light" onclick="set_theme('light')">Light</button>
+          </span>
+        </div>
+
+        <div class="frow"><span class="lbl">Layout</span>
+          <span class="seg">
+            <button class="btn" class:on="is_vertical" onclick="set_layout('vertical')">Vertical</button>
+            <button class="btn" class:on="is_horizontal" onclick="set_layout('horizontal')">Horizontal</button>
+          </span>
+        </div>
+
+        <div class="frow"><span class="lbl">Accent</span>
+          <span class="seg">
+            <!-- each dot is coloured by its own value: style="background: {s.color}" -->
+            <button class="swatch" class:on="s.current" w-for="s in accent_swatches" style="background: {s.color}" onclick="set_accent(s.name)" aria-label="{s.name}"></button>
+          </span>
+        </div>
+
+        <!-- sliders write straight into font_size / radius (w-model), the preview follows -->
+        <div class="frow"><span class="lbl">Text size <span class="mono">{font_size}</span></span>
+          <input type="range" class="rng" min="12" max="16" w-model="font_size" aria-label="Text size">
+        </div>
+        <div class="frow"><span class="lbl">Corners <span class="mono">{radius}</span></span>
+          <input type="range" class="rng" min="0" max="20" w-model="radius" aria-label="Corner radius">
+        </div>
+
+        <div class="frow"><span class="lbl">Animations</span>
+          <button class="btn" onclick="toggle_animations()">{animations_label}</button>
+        </div>
+      </div>
+
+      <!-- ---- settings text ---- -->
+      <div class="panel">
+        <div class="ptitle">Settings text</div>
+        <!-- Edit it and press Apply. Anything it does not understand is ignored. -->
+        <textarea class="fld mono jsonbox" w-model="config_edit" aria-label="Settings text"></textarea>
+        <div class="erow">
+          <button class="btn pri" onclick="config_apply()">Apply</button>
+          <button class="btn" onclick="config_reset()">Restore defaults</button>
+          <span class="muted">{config_msg}</span>
+        </div>
+      </div>
+    </div>
+</div>
+</div><div class="w-view" w-if="v_top == 'config-top'"><!--
+  CARBON CONFIG: top bar  (views/config-top.html)
+  ------------------------------------------------------------------------------------------
+  The Config screen is built from FOUR views placed side by side by index.html:
+      config-top    this bar
+      config-left   the component hierarchy (which slot to change)
+      browser       the REAL browser, in the middle, as a live preview
+      config-right  options for the selected slot, appearance, settings text
+  Which views are shown for each screen is decided by v_top/v_left/v_main/v_right in index.rs.
+-->
+<div class="cr cfgwrap" class:light="is_light" style="{root_style}">
+  <div class="sh">
+    <button class="btn" onclick="show_browser()">← Back to browser</button>
+    <h1 class="st">Carbon Config</h1>
+    <div class="grow"></div>
+    <span class="muted">Click around in the preview: it is the real browser.</span>
+  </div>
+</div>
+</div><div class="w-view" w-if="v_top == 'none'"><!-- Empty on purpose: the "none" view, used by index.html for a slot that should show nothing. -->
+</div><div class="w-view" w-if="v_top == 'search'"><!--
+  ==========================================================================================
+  SEARCH ENGINES SCREEN  (views/search.html)       logic: index.rs, section 7
+  ==========================================================================================
+  Three boxes:
+    1. The engine list      one row per engine: default dot, name, shortcut, URL, move, remove
+    2. Add a search engine  a small form with validation messages
+    3. Per workspace        each workspace can use its own engine (click to cycle)
+  Under them: a test line that shows the URL the default engine would open.
+
+  The shortcut and URL boxes are bound with w-model="e.kw" / "e.url". "e" is the row of the
+  w-for loop, so typing edits that engine directly. The address bar chips in the browser read
+  the same list, so a change here shows up there straight away.
+  ==========================================================================================
+-->
+<div class="cr screen" class:light="is_light" style="{root_style}">
+
+  <!-- header: back button + title -->
+  <div class="sh">
+    <button class="btn" onclick="show_browser()">← Back to browser</button>
+    <h1 class="st">Search engines</h1>
+    <div class="grow"></div>
+    <span class="muted">Type a shortcut before your search, like <span class="mono">!k cats</span>, to use that engine once.</span>
+  </div>
+
+  <div class="sbody">
+
+    <!-- ---------- 1. engine list ---------- -->
+    <div class="panel">
+      <div class="ptitle">Engines</div>
+      <div class="erow ehead">
+        <span class="ecol-dot"></span><span class="ecol-name">Name</span><span class="ecol-kw">Shortcut</span><span class="grow">Address (use %s for the search)</span><span class="ecol-act"></span>
+      </div>
+
+      <!-- one row per engine. i = the row number, passed to the move/remove handlers -->
+      <div class="erow" w-for="(e, i) in engines">
+        <!-- the round button = "make this the default". Filled when it is the default. -->
+        <button class="rdot" class:on="e.is_default" onclick="set_default_engine(e.id)" aria-label="Make default"></button>
+        <span class="ecol-name"><b>{e.name}</b> <span class="tag">{e.tag}</span></span>
+        <input class="fld mono ecol-kw" w-model="e.kw" aria-label="Shortcut">
+        <input class="fld mono grow" w-model="e.url" aria-label="Address">
+        <span class="ecol-act">
+          <button class="btn sm" onclick="move_engine_up(i)" aria-label="Move up">↑</button>
+          <button class="btn sm" onclick="move_engine_down(i)" aria-label="Move down">↓</button>
+          <button class="btn sm" onclick="remove_engine(i)">Remove</button>
+        </span>
+      </div>
+    </div>
+
+    <!-- ---------- 2. add a search engine ---------- -->
+    <div class="panel">
+      <div class="ptitle">Add a search engine</div>
+      <div class="erow">
+        <input class="fld" placeholder="Name" w-model="new_name" aria-label="Name">
+        <input class="fld mono" placeholder="!shortcut" w-model="new_kw" aria-label="Shortcut">
+        <input class="fld mono grow" placeholder="https://example.com/search?q=%s" w-model="new_url" aria-label="Address">
+        <button class="btn pri" onclick="add_engine()">Add engine</button>
+      </div>
+      <!-- green when it worked, red when the form was wrong -->
+      <div class="msg" class:ok="new_ok" class:bad="!new_ok">{new_msg}</div>
+    </div>
+
+    <!-- ---------- 3. per workspace ---------- -->
+    <div class="panel">
+      <div class="ptitle">Per workspace</div>
+      <div class="erow" w-for="r in ws_engine_rows">
+        <span class="ecol-name"><b>{r.name}</b></span>
+        <!-- click to step through: (default) → each engine → back to (default) -->
+        <button class="btn" onclick="cycle_workspace_engine(r.id)">{r.engine}</button>
+      </div>
+    </div>
+
+    <div class="muted mono">test: "carbon browser" → {engine_test}</div>
+  </div>
+</div>
+</div><div class="w-view" w-if="v_top == 'setup'"><!--
+  ==========================================================================================
+  INITIAL SETUP SCREEN  (views/setup.html)         logic: index.rs, section 10
+  ==========================================================================================
+  The first-run wizard. ONE step is shown at a time. Which step is decided by `setup_current`
+  (a method in index.rs that returns "welcome", "mode", "layout", ...). Each block below is
+  wrapped in w-if="setup_current == 'name'", so to add or edit a step, find its block here
+  and its name in `setup_steps()` in index.rs.
+
+  Steps (the mode you pick on step 2 adds or removes some):
+    welcome  mode  layout  engine  [comps]  look  [privacy]  [net]  [mods]  review  install  done
+
+  The footer (dots, Back, Continue) is always the same. Nothing is installed for real: the
+  install step is a progress bar driven by on_tick() in index.rs.
+  ==========================================================================================
+-->
+<div class="cr screen" class:light="is_light" style="{root_style}">
+
+  <div class="sh">
+    <button class="btn" onclick="show_browser()">← Back to browser</button>
+    <h1 class="st">Initial setup</h1>
+    <div class="grow"></div>
+    <span class="muted">{setup_step_label}</span>
+  </div>
+
+  <div class="sbody wiz">
+
+    <!-- ---------- welcome ---------- -->
+    <div w-if="setup_current == 'welcome'" class="wstep">
+      <h2 class="wh">Welcome to Carbon</h2>
+      <p class="muted">A browser you can take apart. This takes a few minutes, and you can change everything later in Carbon Config.</p>
+    </div>
+
+    <!-- ---------- mode: how many questions to ask ---------- -->
+    <div w-if="setup_current == 'mode'" class="wstep">
+      <h2 class="wh">How much do you want to choose?</h2>
+      <div class="grid2">
+        <button class="mcard" class:on="m.selected" w-for="m in setup_modes" onclick="setup_set_mode(m.value)">
+          <b>{m.name}</b><span class="muted">{m.desc}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ---------- layout: vertical or horizontal ---------- -->
+    <div w-if="setup_current == 'layout'" class="wstep">
+      <h2 class="wh">Choose a layout</h2>
+      <div class="grid2">
+        <!-- these buttons change the real layout, so the preview on the Look step matches -->
+        <button class="mcard" class:on="m.selected" w-for="m in setup_layouts" onclick="set_layout(m.value)">
+          <b>{m.name}</b><span class="muted">{m.desc}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ---------- engine: rendering engine + default search engine ---------- -->
+    <div w-if="setup_current == 'engine'" class="wstep">
+      <h2 class="wh">Browser engine</h2>
+      <div class="grid2">
+        <button class="mcard" class:on="m.selected" w-for="m in setup_backends" onclick="setup_set_backend(m.value)">
+          <b>{m.name}</b><span class="muted">{m.desc}</span>
+        </button>
+      </div>
+      <h2 class="wh">Default search engine</h2>
+      <div class="chips">
+        <button class="btn" class:on="e.is_default" w-for="e in engines" onclick="set_default_engine(e.id)">{e.name}</button>
+      </div>
+    </div>
+
+    <!-- ---------- comps: the 8 core components (Advanced and up) ---------- -->
+    <div w-if="setup_current == 'comps'" class="wstep">
+      <h2 class="wh">Core components</h2>
+      <p class="muted">Pick a provider for each one. Continue unlocks when every switched-on component has one.</p>
+
+      <div class="panel comp" w-for="c in setup_comp_rows">
+        <div class="erow">
+          <div class="grow"><b>{c.name}</b><div class="muted">{c.desc}</div></div>
+          <span class="state" class:inst="c.status_set">{c.status}</span>
+          <!-- optional components (Sync, Translation) have an On/Off switch -->
+          <button class="btn on" w-if="c.optional && c.on" onclick="setup_toggle_on(c.id)">On</button>
+          <button class="btn" w-if="c.optional && !c.on" onclick="setup_toggle_on(c.id)">Off</button>
+          <button class="btn" w-if="c.on" onclick="setup_toggle_open(c.id)">{c.button}</button>
+        </div>
+
+        <!-- open row: the provider list -->
+        <div class="provs" w-if="c.open">
+          <button class="opt" class:on="p.chosen" w-for="p in c.providers" onclick="setup_pick_provider(c.id, p.name)">
+            <span class="optn"><b>{p.name}</b> <span class="tag">{p.tag}</span> <span class="tag rec" w-if="p.rec">{p.rec}</span></span>
+            <span class="muted">{p.desc}</span>
+          </button>
+
+          <button class="btn" w-if="!c.adding" onclick="setup_add_open(c.id)">+ Add other option</button>
+          <!-- the little "add your own" form -->
+          <div class="erow" w-if="c.adding">
+            <input class="fld" placeholder="Name" w-model="add_name" aria-label="Name">
+            <input class="fld grow" placeholder="Package ID or URL" w-model="add_url" aria-label="Package ID or URL">
+            <button class="btn pri" onclick="setup_add_save(c.id)">Add</button>
+            <button class="btn" onclick="setup_add_cancel()">Cancel</button>
+          </div>
+          <div class="msg bad" w-if="c.adding">{add_msg}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- look: theme, accent, density, with a live preview ---------- -->
+    <div w-if="setup_current == 'look'" class="wstep">
+      <h2 class="wh">Appearance</h2>
+      <div class="lookrow">
+        <div class="lookopts">
+          <!-- every button changes the REAL settings (theme, accent, text size, corners) -->
+          <div class="frow" w-for="r in setup_look_rows">
+            <span class="lbl">{r.name}</span>
+            <span class="seg"><button class="btn" class:on="o.selected" w-for="o in r.options" onclick="setup_choose(r.key, o.name)">{o.name}</button></span>
+          </div>
+        </div>
+        <!-- a little drawing of the browser that follows the layout / theme / accent / density -->
+        <div class="mock" class:mh="is_horizontal">
+          <div class="mock-nav"><i class="mock-dot"></i><i class="mock-dot"></i><i class="mock-line"></i><i class="mock-line short"></i><i class="mock-line"></i></div>
+          <div class="mock-page"><div class="mock-h"></div><i class="mock-line wide"></i><i class="mock-line wide"></i><i class="mock-line short"></i><div class="mock-btn">Button</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- privacy (Advanced and up) ---------- -->
+    <div w-if="setup_current == 'privacy'" class="wstep">
+      <h2 class="wh">Privacy</h2>
+      <div class="frow" w-for="r in setup_privacy_rows">
+        <span class="lbl">{r.name}</span>
+        <span class="seg"><button class="btn" class:on="o.selected" w-for="o in r.options" onclick="setup_choose(r.key, o.name)">{o.name}</button></span>
+      </div>
+    </div>
+
+    <!-- ---------- net: proxy + DNS (Tinkerer and NERD) ---------- -->
+    <div w-if="setup_current == 'net'" class="wstep">
+      <h2 class="wh">Networking</h2>
+      <div class="frow" w-for="r in setup_net_rows">
+        <span class="lbl">{r.name}</span>
+        <span class="seg"><button class="btn" class:on="o.selected" w-for="o in r.options" onclick="setup_choose(r.key, o.name)">{o.name}</button></span>
+      </div>
+      <!-- these two boxes only show when Manual proxy / Custom DNS is chosen -->
+      <input class="fld mono" w-if="setup_manual_proxy" placeholder="proxy.example:8080" w-model="proxy_host" aria-label="Proxy host">
+      <input class="fld mono" w-if="setup_custom_doh" placeholder="https://dns.example/dns-query" w-model="doh_url" aria-label="DNS over HTTPS address">
+    </div>
+
+    <!-- ---------- mods: starter mods (Advanced and up) ---------- -->
+    <div w-if="setup_current == 'mods'" class="wstep">
+      <h2 class="wh">Starter mods</h2>
+      <p class="muted">Optional. Each one lists what it is allowed to do. You can add or remove mods later in Carbon Bonds.</p>
+      <div class="grid2">
+        <button class="mcard" class:on="m.selected" w-for="m in setup_mods" onclick="setup_toggle_mod(m.id)">
+          <span class="optn"><b>{m.name}</b> <span class="tag">{m.cat}</span></span>
+          <span class="muted">{m.desc}</span>
+          <span class="perm" class:warnt="m.warn">{m.perm}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ---------- review ---------- -->
+    <div w-if="setup_current == 'review'" class="wstep">
+      <h2 class="wh">Review</h2>
+      <div class="panel">
+        <div class="kv" w-for="r in setup_summary"><span class="lbl">{r.k}</span><span>{r.v}</span></div>
+      </div>
+      <!-- NERD mode also shows the settings file that would be written -->
+      <div class="panel" w-if="setup_is_nerd">
+        <div class="ptitle">carbon.toml</div>
+        <pre class="mono tomlbox">{setup_toml}</pre>
+      </div>
+    </div>
+
+    <!-- ---------- install: fake progress bar ---------- -->
+    <div w-if="setup_current == 'install'" class="wstep">
+      <h2 class="wh">{install_title}</h2>
+      <div class="bar big"><div class="bar-in" style="{install_bar}"></div></div>
+      <p class="muted">{install_stage} · {install_pct}%</p>
+    </div>
+
+    <!-- ---------- done ---------- -->
+    <div w-if="setup_current == 'done'" class="wstep">
+      <h2 class="wh">Carbon is ready.</h2>
+      <p class="muted">Nothing was installed. This is a design prototype.</p>
+    </div>
+  </div>
+
+  <!-- ================= footer: progress dots, Back, Continue ================= -->
+  <div class="wfoot">
+    <button class="btn" disabled="{setup_back_disabled}" onclick="setup_back()">Back</button>
+    <div class="grow dots"><i class="pdot" class:on="d.done" w-for="d in setup_dots"></i></div>
+    <button class="btn pri" disabled="{setup_next_disabled}" onclick="setup_next()">{setup_next_label}</button>
+  </div>
+</div>
+</div>
+  <div class="shell-body">
+    <div class="w-view" w-if="v_left == 'bonds'"><!--
+  ==========================================================================================
+  CARBON BONDS SCREEN  (views/bonds.html)          logic: index.rs, section 9
+  ==========================================================================================
+  A make-believe module store. Nothing is downloaded: it only flips flags in index.rs.
+  (All listings are sample data. They are not real packages.)
+
+  Layout:
+    LEFT    views (Discover / Installed / Updates) and categories
+    MIDDLE  search box, tier filter, the Featured card, and the grid of module cards
+    RIGHT   details of the selected module + Install / Update / Remove
+
+  How it works: the lists are `&self` methods in index.rs (bonds_items, bonds_detail ...).
+  They filter the module list using bonds_view / bonds_cat / bonds_tier / bonds_query, so
+  typing in the search box filters live.
+  ==========================================================================================
+-->
+<div class="cr screen" class:light="is_light" style="{root_style}">
+
+  <div class="sh">
+    <button class="btn" onclick="show_browser()">← Back to browser</button>
+    <h1 class="st">Carbon Bonds</h1>
+    <div class="grow"></div>
+    <span class="note">All listings are sample data for this design. Not real packages.</span>
+  </div>
+
+  <div class="cols">
+
+    <!-- ================= LEFT: views + categories ================= -->
+    <div class="panel colL">
+      <button class="node" class:on="v.current" w-for="v in bonds_views" onclick="bonds_set_view(v.name)">
+        <span>{v.name}</span><small>{v.count}</small>
+      </button>
+      <div class="ptitle gap">Categories</div>
+      <button class="node" class:on="c.current" w-for="c in bonds_cats" onclick="bonds_set_cat(c.name)"><span>{c.name}</span></button>
+    </div>
+
+    <!-- ================= MIDDLE: search, filters, cards ================= -->
+    <div class="colM">
+      <div class="erow">
+        <input class="fld grow" placeholder="Search modules" w-model="bonds_query" aria-label="Search modules">
+        <span class="seg">
+          <button class="btn" class:on="t.current" w-for="t in bonds_tiers" onclick="bonds_set_tier(t.name)">{t.name}</button>
+        </span>
+      </div>
+
+      <!-- Featured banner: only on the plain Discover view -->
+      <button class="panel feat" w-if="bonds_show_featured" onclick="bonds_select(bonds_featured.id)">
+        <span class="tag">Featured</span>
+        <b class="ft">{bonds_featured.name}</b>
+        <span class="muted">{bonds_featured.desc}</span>
+        <span class="muted">{bonds_featured.state}</span>
+      </button>
+
+      <!-- the grid. Each card is a button that opens its details on the right. -->
+      <div class="grid2">
+        <button class="mcard" class:on="m.current" w-for="m in bonds_items" onclick="bonds_select(m.id)">
+          <span class="optn"><b>{m.name}</b> <span class="tag">{m.tier}</span></span>
+          <span class="muted">{m.desc}</span>
+          <span class="mfoot"><span class="muted">{m.slot}</span><span class="grow"></span><span class="state" class:inst="m.installed">{m.state}</span></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ================= RIGHT: details ================= -->
+    <div class="panel colR2">
+      <div class="ft">{bonds_detail.name}</div>
+      <div class="optn"><span class="tag">{bonds_detail.tier}</span><span class="tag">Slot: {bonds_detail.slot}</span></div>
+      <div class="muted pgap">{bonds_detail.desc}</div>
+
+      <div class="kv"><span class="lbl">Version</span><span>{bonds_detail.version}</span></div>
+      <div class="kv"><span class="lbl">Works with</span><span>{bonds_detail.compat}</span></div>
+      <div class="kv"><span class="lbl">Permissions</span><span>{bonds_detail.perms}</span></div>
+      <div class="kv"><span class="lbl">Needs</span><span>{bonds_detail.deps}</span></div>
+      <div class="kv"><span class="lbl">Conflicts with</span><span>{bonds_detail.conf}</span></div>
+
+      <!-- warning: another module holds the slot, or the module is experimental -->
+      <div class="note" w-if="bonds_detail.warn">{bonds_detail.warn_text}</div>
+
+      <div class="ptitle gap">Options</div>
+      <button class="kv optrow" w-for="o in bonds_detail.options" onclick="bonds_option()"><span>{o.name}</span><span class="mono">{o.value}</span></button>
+
+      <!-- action buttons: which ones show depends on installed / update state -->
+      <div class="erow gap">
+        <button class="btn pri" w-if="bonds_detail.can_install" onclick="bonds_install()">{bonds_detail.install_label}</button>
+        <button class="btn pri" w-if="bonds_detail.can_update" onclick="bonds_update()">Update</button>
+        <button class="btn" w-if="bonds_detail.installed" onclick="bonds_remove()">Remove</button>
+      </div>
+      <div class="muted">{bonds_note}</div>
+    </div>
+  </div>
+</div>
+</div><div class="w-view" w-if="v_left == 'browser'"><!--
+  ==========================================================================================
+  BROWSER SCREEN  (views/browser.html)
+  ==========================================================================================
+  The main browser window. It is also used as the live preview inside Config and Setup,
+  so everything here follows the shared look settings (theme, accent, text size, radius).
+
+  Page map (top to bottom):
+    1. VERTICAL layout:   left sidebar (tabs, pinned tabs, workspaces) or the collapsed rail
+    2. HORIZONTAL layout: tab strip along the top
+    3. MAIN column:       toolbar + bookmarks (horizontal only), page area, side panel
+    4. STATUS bar:        the "Resource monitor" mod
+    5. OVERLAYS:          address bar, main menu, workspace manager, tab palette
+
+  Classes on the root element switch the "mods" on (see style.css, section MODS):
+    .horz  horizontal layout      .term  terminal navigation      .tree  tree tabs
+  Data comes from index.rs (section 6, BROWSER). Handlers are plain function calls.
+  ==========================================================================================
+-->
+<div class="cr" class:light="is_light" class:horz="is_horizontal" class:term="mod_nav == 'terminal'" class:tree="mod_tabs == 'tree'" style="{root_style}">
+
+  <!-- ===================== VERTICAL: sidebar ===================== -->
+  <div class="side" class:col="!sidebar_open" style="width: {sidebar_px}px" w-if="is_vertical">
+
+    <!-- expanded sidebar -->
+    <div class="side-in" w-if="sidebar_open">
+      <div class="row bar-top">
+        <button class="b" onclick="toggle_sidebar()" aria-label="Collapse sidebar"><x-icon d="M3.5 5h17v14h-17zM9.5 5v14"></x-icon></button>
+        <div class="grow"></div>
+        <button class="b" aria-label="Back"><x-icon d="M15 18l-6-6 6-6"></x-icon></button>
+        <button class="b" disabled aria-label="Forward"><x-icon d="M9 18l6-6-6-6"></x-icon></button>
+        <button class="b" class:sel="loading" onclick="reload()" aria-label="Reload"><x-icon d="M20 12a8 8 0 1 1-2.5-5.8L20 8M20 3v5h-5"></x-icon></button>
+      </div>
+
+      <button class="zurl" onclick="open_omni()" aria-label="Address and search">
+        <span class="prompt mono" w-if="mod_nav == 'terminal'">&gt;</span>
+        <x-icon-sm d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z" w-if="mod_nav != 'terminal'"></x-icon-sm>
+        <span class="h">{cur_host}</span><span class="p">{cur_path}</span>
+      </button>
+
+      <div class="pins">
+        <button class="pin" class:act="t.active" w-for="t in pinned" onclick="pick_tab(t.id)" aria-label="{t.title}"><span class="fv big">{t.fav}</span></button>
+      </div>
+
+      <div class="tabs-scroll">
+        <!-- group header: "Release 0.9", or "~/release-0.9" when Tree tabs is on -->
+        <div class="gh" class:treegh="mod_tabs == 'tree'" w-if="has_group"><i class="gdot" w-if="mod_tabs != 'tree'"></i>{group_label}</div>
+        <div class="tabr" class:act="t.active" class:dis="t.dim" class:ld="t.loading" class:err="t.error" w-for="t in group_tabs">
+          <button class="t" onclick="pick_tab(t.id)"><span class="pre mono" w-if="mod_tabs == 'tree'">{t.pre}</span><span class="fv">{t.fav}</span><span class="tt">{t.title}</span></button>
+          <button class="x" onclick="close_tab(t.id)" aria-label="Close tab"><x-icon-sm d="M18 6L6 18M6 6l12 12"></x-icon-sm></button>
+        </div>
+
+        <div class="sep"></div>
+        <button class="tabr newtab" onclick="new_tab()"><x-icon-sm d="M12 5v14M5 12h14"></x-icon-sm><span>New Tab</span></button>
+
+        <div class="tabr" class:act="t.active" class:dis="t.dim" class:ld="t.loading" class:err="t.error" w-for="t in rest_tabs">
+          <button class="t" onclick="pick_tab(t.id)"><span class="pre mono" w-if="mod_tabs == 'tree'">{t.pre}</span><span class="fv">{t.fav}</span><span class="tt">{t.title}</span></button>
+          <button class="x" onclick="close_tab(t.id)" aria-label="Close tab"><x-icon-sm d="M18 6L6 18M6 6l12 12"></x-icon-sm></button>
+        </div>
+      </div>
+
+      <div class="media" w-if="ws == 'research'">
+        <span class="fv yt">Y</span><span class="grow"></span>
+        <x-icon-sm d="M6 5v14M18 5L9 12l9 7z"></x-icon-sm>
+        <x-icon-sm d="M8 5v14M16 5v14"></x-icon-sm>
+        <x-icon-sm d="M18 5v14M6 5l9 7-9 7z"></x-icon-sm>
+      </div>
+
+      <div class="row bar-bottom">
+        <button class="b" onclick="toggle_menu()" aria-label="Main menu"><x-icon d="M4 7h16M4 12h16M4 17h16"></x-icon></button>
+        <button class="b" class:sel="panel_open" onclick="toggle_panel()" aria-label="Extensions"><x-icon d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM15.5 13v7M13 16.5h7"></x-icon></button>
+        <div class="grow"></div>
+        <button class="dot" class:sel="w.current" w-for="w in workspaces" onclick="pick_workspace(w.id)" aria-label="{w.name}"></button>
+        <div class="grow"></div>
+        <button class="b" onclick="open_ws_manager()" aria-label="Workspaces"><x-icon d="M12 5v14M5 12h14"></x-icon></button>
+      </div>
+      <button class="rz" onclick="cycle_sidebar_width()" aria-label="Resize sidebar"></button>
+    </div>
+
+    <!-- collapsed rail -->
+    <div class="rail" w-if="!sidebar_open">
+      <button class="b" onclick="toggle_sidebar()" aria-label="Expand sidebar"><x-icon d="M3.5 5h17v14h-17zM9.5 5v14"></x-icon></button>
+      <div class="gap8"></div>
+      <button class="pin rail-pin" class:act="t.active" w-for="t in ws_tabs" onclick="pick_tab(t.id)" aria-label="{t.title}"><span class="fv">{t.fav}</span></button>
+      <button class="b" onclick="new_tab()" aria-label="New tab"><x-icon d="M12 5v14M5 12h14"></x-icon></button>
+      <div class="grow"></div>
+      <button class="dot vdot" class:sel="w.current" w-for="w in workspaces" onclick="pick_workspace(w.id)" aria-label="{w.name}"></button>
+    </div>
+  </div>
+
+  <!-- ===================== HORIZONTAL: tab strip ===================== -->
+  <div class="hstrip" w-if="is_horizontal">
+    <button class="b wsb" style="color: {ws_color}" onclick="open_ws_manager()" aria-label="Workspaces">
+      <x-icon d="{ws_icon}"></x-icon><span class="wsn">{ws_name}</span><x-icon-sm d="M6 9l6 6 6-6"></x-icon-sm>
+    </button>
+    <span class="vsep"></span>
+    <div class="tabr htab" class:act="t.active" class:pinned="t.pinned" class:dis="t.dim" class:ld="t.loading" class:err="t.error" w-for="t in ws_tabs">
+      <button class="t" onclick="pick_tab(t.id)"><span class="fv">{t.fav}</span><span class="tt" w-if="!t.pinned">{t.title}</span></button>
+      <button class="x" w-if="!t.pinned" onclick="close_tab(t.id)" aria-label="Close tab"><x-icon-sm d="M18 6L6 18M6 6l12 12"></x-icon-sm></button>
+    </div>
+    <button class="b hb" onclick="new_tab()" aria-label="New tab"><x-icon d="M12 5v14M5 12h14"></x-icon></button>
+    <div class="grow"></div>
+    <button class="b hb" onclick="toggle_palette()" aria-label="Search tabs"><x-icon d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20.5 20.5l-4.6-4.6"></x-icon></button>
+  </div>
+
+  <!-- ===================== main column ===================== -->
+  <div class="main">
+
+    <!-- horizontal toolbar -->
+    <div class="tb" w-if="is_horizontal">
+      <button class="b" aria-label="Back"><x-icon d="M15 18l-6-6 6-6"></x-icon></button>
+      <button class="b" disabled aria-label="Forward"><x-icon d="M9 18l6-6-6-6"></x-icon></button>
+      <button class="b" class:sel="loading" onclick="reload()" aria-label="Reload"><x-icon d="M20 12a8 8 0 1 1-2.5-5.8L20 8M20 3v5h-5"></x-icon></button>
+      <div class="url" onclick="open_omni()">
+        <span class="prompt mono" w-if="mod_nav == 'terminal'">&gt;</span>
+        <x-icon-sm d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z" w-if="mod_nav != 'terminal'"></x-icon-sm>
+        <button class="urlbtn" aria-label="Address and search"><span class="h">{cur_host}</span><span class="p">{cur_path}</span></button>
+        <button class="eng" onclick="open_omni()" aria-label="Search engine"><span class="mono eks">{engine_key}</span>{engine_name}</button>
+      </div>
+      <!-- Minimal toolbar mod hides the next three buttons -->
+      <button class="b" w-if="mod_toolbar != 'minimal'" onclick="toggle_panel()" aria-label="Extensions"><x-icon d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM15.5 13v7M13 16.5h7"></x-icon></button>
+      <button class="b" w-if="mod_toolbar != 'minimal'" aria-label="Privacy: 12 trackers blocked"><x-icon d="M12 3l7.5 2.8v5.7c0 4.6-3.1 7.7-7.5 9.5-4.4-1.8-7.5-4.9-7.5-9.5V5.8z"></x-icon></button>
+      <button class="b" aria-label="Downloads"><x-icon d="M12 4v11M7.5 11L12 15.5 16.5 11M5 20h14"></x-icon></button>
+      <button class="b" w-if="mod_toolbar != 'minimal'" aria-label="Profile"><span class="fv avatar">A</span></button>
+      <button class="b" onclick="toggle_menu()" aria-label="Main menu"><x-icon d="M4 7h16M4 12h16M4 17h16"></x-icon></button>
+    </div>
+    <div class="bm" w-if="is_horizontal">
+      <button class="b bmb" w-for="x in bookmarks"><span class="fv tiny">{x.letter}</span>{x.a}</button>
+    </div>
+
+    <!-- content row: page + optional panels -->
+    <div class="cw">
+      <div class="card sidepanel left" w-if="panel_open && is_horizontal">
+        <div class="row ptabs"><button class="b" class:sel="p.current" w-for="p in panel_tabs" onclick="pick_panel_tab(p.key)" aria-label="{p.name}"><x-icon d="{p.icon}"></x-icon></button></div>
+        <div class="gh">{panel_title}</div>
+        <div class="li" w-for="r in panel_rows"><span class="ell">{r.a}</span><small>{r.b}</small></div>
+      </div>
+
+      <div class="pane">
+        <!-- article -->
+        <div w-if="page == 'article'">
+          <div class="pnav"><b>Field Notes</b><span>Essays</span><span>Archive</span><span>About</span></div>
+          <div class="pg">
+            <div class="hero">Illustration · sample page</div>
+            <h1>{cur_title}</h1>
+            <div class="by">Mara Ellison · 9 min read · sample article</div>
+            <p>Software gets louder when nobody is allowed to remove anything. Every release adds a button, and every button wants a place near the top. After a few years the window looks busy even when you are doing nothing at all.</p>
+            <blockquote>A quiet interface is not an empty one. It is one where each thing on screen earned its spot.</blockquote>
+            <p>We kept a simple rule while drafting the new layout: if you cannot say who needs it every day, it moves into a menu. The surprising result was that people stopped hunting for things. They knew where to look because there was less to look through.</p>
+            <p>The second rule was ownership. Anything that sits in your way should be something you can swap out, hide or rearrange without asking permission.</p>
+          </div>
+        </div>
+
+        <!-- docs -->
+        <div w-if="page == 'docs'">
+          <div class="pnav"><b>Carbon Docs</b><span>Guide</span><span>Reference</span><span>Bonds</span></div>
+          <div class="docs">
+            <div class="toc"><b>Modules</b><span>Overview</span><span>Module contracts</span><span>Slots</span><span>Permissions</span></div>
+            <div class="pg docpg">
+              <h1 class="h1s">{cur_title}</h1>
+              <p>A module fills one slot in the browser, such as the address bar or the tab list. It receives state and emits events, and never reaches into other modules.</p>
+              <code class="dcode">slot: "tabs"<br>needs: ["tabs.read", "tabs.move"]<br>emits: ["tab.select", "tab.close"]</code>
+              <p>Two modules cannot hold the same slot. Installing a second one offers to replace the first and keeps your previous setup so you can restore it.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- repo -->
+        <div w-if="page == 'repo'">
+          <div class="pnav"><b>carbon-core</b><span>Code</span><span>Issues</span><span>Pull requests</span></div>
+          <div class="pg wide">
+            <h1 class="h1s">{cur_title}</h1>
+            <div class="by">Opened by an example contributor · sample issue</div>
+            <p>When a tab group is restored after a crash, tabs lose their tree depth and come back as a flat list. Expected: depth is restored along with the group.</p>
+            <code class="dcode">1. open three tabs from a link in the first one<br>2. force quit<br>3. restore session → depth is gone</code>
+            <p>Likely related to how the tab module reports parent ids on close.</p>
+          </div>
+        </div>
+
+        <!-- search results -->
+        <div w-if="page == 'results'">
+          <div class="pnav"><b>{results_engine}</b><span>All</span><span>Images</span><span>News</span></div>
+          <div class="pg narrowpg">
+            <div class="by">Results for “{results_query}” · sample results page, not a real search</div>
+            <div class="res"><div class="u">carbon.example › docs</div><div class="tt2">Module contracts · Carbon docs</div><div class="ds">How a module fills a slot, which permissions it asks for and how replacement works.</div></div>
+            <div class="res"><div class="u">notes.example › quiet-interfaces</div><div class="tt2">On quiet interfaces</div><div class="ds">An essay on removing buttons until people stop hunting for things.</div></div>
+            <div class="res"><div class="u">ux.example › tree-tabs</div><div class="tt2">Tree-style tabs, ten years on</div><div class="ds">What worked, what did not, and why people keep coming back to them.</div></div>
+          </div>
+        </div>
+
+        <!-- new-tab page, calm version (default dashboard) -->
+        <div class="newtab-pg" w-if="page == 'newtab' && mod_dash == 'default'">
+          <div class="calm">
+            <div class="greet">Good evening</div>
+            <div class="url big-url" onclick="open_omni()"><x-icon-sm d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20.5 20.5l-4.6-4.6"></x-icon-sm><span>Search {engine_name} or enter address</span></div>
+            <div class="row tiles">
+              <button class="b tile" w-for="x in bookmarks"><span class="fv tilefv">{x.letter}</span><span class="tilet">{x.a}</span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- new-tab page, "Widget dashboard" mod: a grid of cards -->
+        <div class="newtab-pg" w-if="page == 'newtab' && mod_dash == 'widgets'">
+          <div class="wgrid">
+            <div class="card wcard">
+              <div class="wt">Bookmarks</div>
+              <div class="li" w-for="x in bookmarks"><span class="fv tiny">{x.letter}</span><span class="ell">{x.a}</span></div>
+            </div>
+            <div class="card wcard">
+              <div class="wt">Weather</div>
+              <div class="wbig">18°</div>
+              <div class="wsmall">Partly cloudy · sample data</div>
+            </div>
+            <div class="card wcard">
+              <div class="wt">Today</div>
+              <div class="li"><span class="mono">09:30</span><span>Standup</span></div>
+              <div class="li"><span class="mono">13:00</span><span>Module review</span></div>
+              <div class="li"><span class="mono">16:15</span><span>Release notes</span></div>
+            </div>
+            <div class="card wcard">
+              <div class="wt">System</div>
+              <div class="wsmall">CPU</div><div class="bar"><div class="bar-in" style="width: 22%"></div></div>
+              <div class="wsmall">Memory</div><div class="bar"><div class="bar-in" style="width: 48%"></div></div>
+              <div class="wsmall">Disk</div><div class="bar"><div class="bar-in" style="width: 61%"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- error -->
+        <div class="pg errpg" w-if="page == 'err'">
+          <h1 class="errh">This page did not load</h1>
+          <p>The connection to {cur_host} was reset. Your other tabs are unaffected.</p>
+          <button class="b try" onclick="reload()">Try again</button>
+        </div>
+
+        <!-- reader mode -->
+        <div class="reader" w-if="reader">
+          <div class="reader-in">
+            <div class="row reader-top"><span>Reader mode</span><span>Aa</span><span>9 min</span><span class="grow"></span><button class="b" onclick="close_reader()" aria-label="Close reader"><x-icon-sm d="M18 6L6 18M6 6l12 12"></x-icon-sm></button></div>
+            <h1 class="reader-h">On quiet interfaces</h1>
+            <p class="reader-p">Software gets louder when nobody is allowed to remove anything. Every release adds a button, and every button wants a place near the top.</p>
+            <p class="reader-p">We kept a simple rule while drafting the new layout: if you cannot say who needs it every day, it moves into a menu.</p>
+          </div>
+        </div>
+
+        <!-- picture in picture -->
+        <div class="pip" w-if="pip">
+          <div class="pip-body"><x-icon d="M8 5v14l11-7z"></x-icon></div>
+          <div class="row pip-bar"><span class="grow">Sample video · picture-in-picture</span><button class="b" onclick="close_pip()" aria-label="Close"><x-icon-sm d="M18 6L6 18M6 6l12 12"></x-icon-sm></button></div>
+        </div>
+      </div>
+
+      <div class="pane split" w-if="split">
+        <div class="pnav"><b>Carbon Docs</b></div>
+        <div class="pg splitpg">
+          <h1 class="h1s">Config reference</h1>
+          <p>Split view keeps two pages side by side. Drag the divider to resize, or drop a tab on either side.</p>
+          <code class="dcode">layout: "vertical"<br>search.default: "ddg"</code>
+        </div>
+      </div>
+
+      <div class="card sidepanel" w-if="panel_open && is_vertical">
+        <div class="row ptabs"><button class="b" class:sel="p.current" w-for="p in panel_tabs" onclick="pick_panel_tab(p.key)" aria-label="{p.name}"><x-icon d="{p.icon}"></x-icon></button></div>
+        <div class="gh">{panel_title}</div>
+        <div class="li" w-for="r in panel_rows"><span class="ell">{r.a}</span><small>{r.b}</small></div>
+      </div>
+    </div>
+
+    <!-- ===================== STATUS bar: "Resource monitor" mod ===================== -->
+    <div class="status mono" w-if="mod_status == 'monitor'">
+      <span>net up 14ms</span><span>mem 1.2G</span><span>cpu 6%</span><span>procs {tab_count}</span>
+      <span>12 blocked</span><span>dl 42%</span><span class="grow"></span><span>sample data</span>
+    </div>
+  </div>
+
+  <!-- ===================== overlays ===================== -->
+
+  <!-- address bar / command bar -->
+  <button class="cbk" w-if="omni_open" onclick="close_omni()" aria-label="Close"></button>
+  <div class="cbar" w-if="omni_open">
+    <div class="row cin">
+      <x-icon d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20.5 20.5l-4.6-4.6"></x-icon>
+      <input class="qin" placeholder="Search or enter address" w-model="q" onkeydown.enter="go()" onkeydown.escape="close_omni()" autofocus>
+      <button class="eng" onclick="cycle_engine()" aria-label="Change search engine"><span class="mono eks">{engine_key}</span>{engine_name}</button>
+    </div>
+    <div class="sugs">
+      <button class="li" class:f="s.focus" w-for="(s, i) in suggestions" onclick="pick_suggestion(i)">
+        <x-icon-sm d="{s.icon}"></x-icon-sm><span class="ell">{s.label}</span><small>{s.hint}</small>
+      </button>
+    </div>
+    <div class="row chiprow">
+      <span>Search with</span>
+      <button class="eng chip" class:act="c.current" w-for="c in chips" onclick="set_engine(c.key)"><span class="mono eks">{c.short}</span></button>
+    </div>
+  </div>
+
+  <!-- main menu -->
+  <button class="cbk clear" w-if="menu_open" onclick="toggle_menu()" aria-label="Close menu"></button>
+  <div class="menu" class:menu-h="is_horizontal" w-if="menu_open">
+    <div w-for="m in menu_items">
+      <hr w-if="m.rule">
+      <button class="li mi" w-if="!m.rule" onclick="menu_action(m.key)"><span>{m.label}</span><small>{m.hint}</small></button>
+    </div>
+  </div>
+
+  <!-- workspace manager -->
+  <div class="sc" w-if="ws_manager">
+    <div class="dlg">
+      <div class="row dlg-head"><b class="dlg-title">Workspaces</b><button class="b" onclick="close_ws_manager()" aria-label="Close"><x-icon d="M18 6L6 18M6 6l12 12"></x-icon></button></div>
+      <div class="row wsrow" class:cur="w.current" w-for="w in workspaces">
+        <button class="b" style="color: {w.color}" onclick="pick_workspace(w.id)" aria-label="Switch"><x-icon d="{w.icon}"></x-icon></button>
+        <div class="grow"><div class="wsname">{w.name}</div><div class="wsmeta">{w.tabs} tabs · search: {w.engine_name}</div></div>
+        <button class="b" aria-label="Rename">Rename</button>
+        <button class="b" aria-label="Icon and colour">Icon</button>
+      </div>
+      <div class="row newws"><x-icon d="M12 5v14M5 12h14"></x-icon><span>New workspace</span><span class="grow"></span><span class="newws-note">Own tabs, icon, colour, search engine and modules</span></div>
+    </div>
+  </div>
+
+  <!-- tab search palette -->
+  <div class="sc top" w-if="palette">
+    <div class="dlg pal">
+      <div class="row palhead"><x-icon d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20.5 20.5l-4.6-4.6"></x-icon><span>Search tabs, bookmarks and commands</span></div>
+      <div class="sugs">
+        <button class="li f" onclick="toggle_palette()"><span>Switch to tab…</span><small class="kbd">ctrl k</small></button>
+        <button class="li" onclick="toggle_palette()"><span>New workspace</span></button>
+        <button class="li" onclick="toggle_palette()"><span>Search with another engine</span><small class="kbd">!</small></button>
+        <button class="li" onclick="toggle_palette()"><span>Open Carbon Bonds</span></button>
+        <button class="li" onclick="toggle_palette()"><span>Open Carbon Config</span></button>
+        <button class="li" onclick="toggle_palette()"><span>Switch layout</span><small class="kbd">ctrl shift l</small></button>
+      </div>
+    </div>
+  </div>
+</div>
+</div><div class="w-view" w-if="v_left == 'config-left'"><!--
+  CARBON CONFIG: left column  (views/config-left.html)
+  The "component hierarchy": one line per slot of the browser. Clicking a line selects it
+  (config_select in index.rs) and the right column shows that slot's options.
+-->
+<div class="cr cfgwrap cfgL" class:light="is_light" style="{root_style}">
+  <div class="panel colL">
+    <div class="ptitle">Browser</div>
+    <!-- one line per slot. n.current highlights the selected one -->
+    <button class="node" class:on="n.current" w-for="n in config_tree" onclick="config_select(n.key)">
+      <span class="ell">{n.name}</span><small>{n.state}</small>
+    </button>
+  </div>
+</div>
+</div><div class="w-view" w-if="v_left == 'config-right'"><!--
+  CARBON CONFIG: right column  (views/config-right.html)      logic: index.rs, section 8
+  Three boxes: the selected slot's choices, Appearance, and the settings text.
+  Picking an option writes mod_nav / mod_tabs / mod_toolbar / mod_dash / mod_status, and
+  views/browser.html reads those fields, so the preview in the middle changes at once.
+-->
+<div class="cr cfgwrap cfgR" class:light="is_light" style="{root_style}">
+    <div class="colR">
+
+        <!-- ---- the selected slot ---- -->
+      <div class="panel">
+        <div class="ptitle">{config_title}</div>
+        <div class="muted pgap">{config_note}</div>
+
+        <!-- choices (only for slots that have mods) -->
+        <button class="opt" class:on="o.current" w-for="o in config_options" onclick="config_pick(o.value)">
+          <span class="optn"><b>{o.name}</b> <span class="tag">{o.src}</span></span>
+          <span class="muted">{o.desc}</span>
+        </button>
+
+        <!-- the Sidebar slot: show or hide the bookmarks/history panel -->
+        <button class="btn" w-if="config_is_side" onclick="toggle_panel()">{panel_button_label}</button>
+      </div>
+
+      <!-- ---- appearance ---- -->
+      <div class="panel">
+        <div class="ptitle">Appearance</div>
+
+        <div class="frow"><span class="lbl">Theme</span>
+          <span class="seg">
+            <button class="btn" class:on="is_dark" onclick="set_theme('dark')">Dark</button>
+            <button class="btn" class:on="is_light" onclick="set_theme('light')">Light</button>
+          </span>
+        </div>
+
+        <div class="frow"><span class="lbl">Layout</span>
+          <span class="seg">
+            <button class="btn" class:on="is_vertical" onclick="set_layout('vertical')">Vertical</button>
+            <button class="btn" class:on="is_horizontal" onclick="set_layout('horizontal')">Horizontal</button>
+          </span>
+        </div>
+
+        <div class="frow"><span class="lbl">Accent</span>
+          <span class="seg">
+            <!-- each dot is coloured by its own value: style="background: {s.color}" -->
+            <button class="swatch" class:on="s.current" w-for="s in accent_swatches" style="background: {s.color}" onclick="set_accent(s.name)" aria-label="{s.name}"></button>
+          </span>
+        </div>
+
+        <!-- sliders write straight into font_size / radius (w-model), the preview follows -->
+        <div class="frow"><span class="lbl">Text size <span class="mono">{font_size}</span></span>
+          <input type="range" class="rng" min="12" max="16" w-model="font_size" aria-label="Text size">
+        </div>
+        <div class="frow"><span class="lbl">Corners <span class="mono">{radius}</span></span>
+          <input type="range" class="rng" min="0" max="20" w-model="radius" aria-label="Corner radius">
+        </div>
+
+        <div class="frow"><span class="lbl">Animations</span>
+          <button class="btn" onclick="toggle_animations()">{animations_label}</button>
+        </div>
+      </div>
+
+      <!-- ---- settings text ---- -->
+      <div class="panel">
+        <div class="ptitle">Settings text</div>
+        <!-- Edit it and press Apply. Anything it does not understand is ignored. -->
+        <textarea class="fld mono jsonbox" w-model="config_edit" aria-label="Settings text"></textarea>
+        <div class="erow">
+          <button class="btn pri" onclick="config_apply()">Apply</button>
+          <button class="btn" onclick="config_reset()">Restore defaults</button>
+          <span class="muted">{config_msg}</span>
+        </div>
+      </div>
+    </div>
+</div>
+</div><div class="w-view" w-if="v_left == 'config-top'"><!--
+  CARBON CONFIG: top bar  (views/config-top.html)
+  ------------------------------------------------------------------------------------------
+  The Config screen is built from FOUR views placed side by side by index.html:
+      config-top    this bar
+      config-left   the component hierarchy (which slot to change)
+      browser       the REAL browser, in the middle, as a live preview
+      config-right  options for the selected slot, appearance, settings text
+  Which views are shown for each screen is decided by v_top/v_left/v_main/v_right in index.rs.
+-->
+<div class="cr cfgwrap" class:light="is_light" style="{root_style}">
+  <div class="sh">
+    <button class="btn" onclick="show_browser()">← Back to browser</button>
+    <h1 class="st">Carbon Config</h1>
+    <div class="grow"></div>
+    <span class="muted">Click around in the preview: it is the real browser.</span>
+  </div>
+</div>
+</div><div class="w-view" w-if="v_left == 'none'"><!-- Empty on purpose: the "none" view, used by index.html for a slot that should show nothing. -->
+</div><div class="w-view" w-if="v_left == 'search'"><!--
+  ==========================================================================================
+  SEARCH ENGINES SCREEN  (views/search.html)       logic: index.rs, section 7
+  ==========================================================================================
+  Three boxes:
+    1. The engine list      one row per engine: default dot, name, shortcut, URL, move, remove
+    2. Add a search engine  a small form with validation messages
+    3. Per workspace        each workspace can use its own engine (click to cycle)
+  Under them: a test line that shows the URL the default engine would open.
+
+  The shortcut and URL boxes are bound with w-model="e.kw" / "e.url". "e" is the row of the
+  w-for loop, so typing edits that engine directly. The address bar chips in the browser read
+  the same list, so a change here shows up there straight away.
+  ==========================================================================================
+-->
+<div class="cr screen" class:light="is_light" style="{root_style}">
+
+  <!-- header: back button + title -->
+  <div class="sh">
+    <button class="btn" onclick="show_browser()">← Back to browser</button>
+    <h1 class="st">Search engines</h1>
+    <div class="grow"></div>
+    <span class="muted">Type a shortcut before your search, like <span class="mono">!k cats</span>, to use that engine once.</span>
+  </div>
+
+  <div class="sbody">
+
+    <!-- ---------- 1. engine list ---------- -->
+    <div class="panel">
+      <div class="ptitle">Engines</div>
+      <div class="erow ehead">
+        <span class="ecol-dot"></span><span class="ecol-name">Name</span><span class="ecol-kw">Shortcut</span><span class="grow">Address (use %s for the search)</span><span class="ecol-act"></span>
+      </div>
+
+      <!-- one row per engine. i = the row number, passed to the move/remove handlers -->
+      <div class="erow" w-for="(e, i) in engines">
+        <!-- the round button = "make this the default". Filled when it is the default. -->
+        <button class="rdot" class:on="e.is_default" onclick="set_default_engine(e.id)" aria-label="Make default"></button>
+        <span class="ecol-name"><b>{e.name}</b> <span class="tag">{e.tag}</span></span>
+        <input class="fld mono ecol-kw" w-model="e.kw" aria-label="Shortcut">
+        <input class="fld mono grow" w-model="e.url" aria-label="Address">
+        <span class="ecol-act">
+          <button class="btn sm" onclick="move_engine_up(i)" aria-label="Move up">↑</button>
+          <button class="btn sm" onclick="move_engine_down(i)" aria-label="Move down">↓</button>
+          <button class="btn sm" onclick="remove_engine(i)">Remove</button>
+        </span>
+      </div>
+    </div>
+
+    <!-- ---------- 2. add a search engine ---------- -->
+    <div class="panel">
+      <div class="ptitle">Add a search engine</div>
+      <div class="erow">
+        <input class="fld" placeholder="Name" w-model="new_name" aria-label="Name">
+        <input class="fld mono" placeholder="!shortcut" w-model="new_kw" aria-label="Shortcut">
+        <input class="fld mono grow" placeholder="https://example.com/search?q=%s" w-model="new_url" aria-label="Address">
+        <button class="btn pri" onclick="add_engine()">Add engine</button>
+      </div>
+      <!-- green when it worked, red when the form was wrong -->
+      <div class="msg" class:ok="new_ok" class:bad="!new_ok">{new_msg}</div>
+    </div>
+
+    <!-- ---------- 3. per workspace ---------- -->
+    <div class="panel">
+      <div class="ptitle">Per workspace</div>
+      <div class="erow" w-for="r in ws_engine_rows">
+        <span class="ecol-name"><b>{r.name}</b></span>
+        <!-- click to step through: (default) → each engine → back to (default) -->
+        <button class="btn" onclick="cycle_workspace_engine(r.id)">{r.engine}</button>
+      </div>
+    </div>
+
+    <div class="muted mono">test: "carbon browser" → {engine_test}</div>
+  </div>
+</div>
+</div><div class="w-view" w-if="v_left == 'setup'"><!--
+  ==========================================================================================
+  INITIAL SETUP SCREEN  (views/setup.html)         logic: index.rs, section 10
+  ==========================================================================================
+  The first-run wizard. ONE step is shown at a time. Which step is decided by `setup_current`
+  (a method in index.rs that returns "welcome", "mode", "layout", ...). Each block below is
+  wrapped in w-if="setup_current == 'name'", so to add or edit a step, find its block here
+  and its name in `setup_steps()` in index.rs.
+
+  Steps (the mode you pick on step 2 adds or removes some):
+    welcome  mode  layout  engine  [comps]  look  [privacy]  [net]  [mods]  review  install  done
+
+  The footer (dots, Back, Continue) is always the same. Nothing is installed for real: the
+  install step is a progress bar driven by on_tick() in index.rs.
+  ==========================================================================================
+-->
+<div class="cr screen" class:light="is_light" style="{root_style}">
+
+  <div class="sh">
+    <button class="btn" onclick="show_browser()">← Back to browser</button>
+    <h1 class="st">Initial setup</h1>
+    <div class="grow"></div>
+    <span class="muted">{setup_step_label}</span>
+  </div>
+
+  <div class="sbody wiz">
+
+    <!-- ---------- welcome ---------- -->
+    <div w-if="setup_current == 'welcome'" class="wstep">
+      <h2 class="wh">Welcome to Carbon</h2>
+      <p class="muted">A browser you can take apart. This takes a few minutes, and you can change everything later in Carbon Config.</p>
+    </div>
+
+    <!-- ---------- mode: how many questions to ask ---------- -->
+    <div w-if="setup_current == 'mode'" class="wstep">
+      <h2 class="wh">How much do you want to choose?</h2>
+      <div class="grid2">
+        <button class="mcard" class:on="m.selected" w-for="m in setup_modes" onclick="setup_set_mode(m.value)">
+          <b>{m.name}</b><span class="muted">{m.desc}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ---------- layout: vertical or horizontal ---------- -->
+    <div w-if="setup_current == 'layout'" class="wstep">
+      <h2 class="wh">Choose a layout</h2>
+      <div class="grid2">
+        <!-- these buttons change the real layout, so the preview on the Look step matches -->
+        <button class="mcard" class:on="m.selected" w-for="m in setup_layouts" onclick="set_layout(m.value)">
+          <b>{m.name}</b><span class="muted">{m.desc}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ---------- engine: rendering engine + default search engine ---------- -->
+    <div w-if="setup_current == 'engine'" class="wstep">
+      <h2 class="wh">Browser engine</h2>
+      <div class="grid2">
+        <button class="mcard" class:on="m.selected" w-for="m in setup_backends" onclick="setup_set_backend(m.value)">
+          <b>{m.name}</b><span class="muted">{m.desc}</span>
+        </button>
+      </div>
+      <h2 class="wh">Default search engine</h2>
+      <div class="chips">
+        <button class="btn" class:on="e.is_default" w-for="e in engines" onclick="set_default_engine(e.id)">{e.name}</button>
+      </div>
+    </div>
+
+    <!-- ---------- comps: the 8 core components (Advanced and up) ---------- -->
+    <div w-if="setup_current == 'comps'" class="wstep">
+      <h2 class="wh">Core components</h2>
+      <p class="muted">Pick a provider for each one. Continue unlocks when every switched-on component has one.</p>
+
+      <div class="panel comp" w-for="c in setup_comp_rows">
+        <div class="erow">
+          <div class="grow"><b>{c.name}</b><div class="muted">{c.desc}</div></div>
+          <span class="state" class:inst="c.status_set">{c.status}</span>
+          <!-- optional components (Sync, Translation) have an On/Off switch -->
+          <button class="btn on" w-if="c.optional && c.on" onclick="setup_toggle_on(c.id)">On</button>
+          <button class="btn" w-if="c.optional && !c.on" onclick="setup_toggle_on(c.id)">Off</button>
+          <button class="btn" w-if="c.on" onclick="setup_toggle_open(c.id)">{c.button}</button>
+        </div>
+
+        <!-- open row: the provider list -->
+        <div class="provs" w-if="c.open">
+          <button class="opt" class:on="p.chosen" w-for="p in c.providers" onclick="setup_pick_provider(c.id, p.name)">
+            <span class="optn"><b>{p.name}</b> <span class="tag">{p.tag}</span> <span class="tag rec" w-if="p.rec">{p.rec}</span></span>
+            <span class="muted">{p.desc}</span>
+          </button>
+
+          <button class="btn" w-if="!c.adding" onclick="setup_add_open(c.id)">+ Add other option</button>
+          <!-- the little "add your own" form -->
+          <div class="erow" w-if="c.adding">
+            <input class="fld" placeholder="Name" w-model="add_name" aria-label="Name">
+            <input class="fld grow" placeholder="Package ID or URL" w-model="add_url" aria-label="Package ID or URL">
+            <button class="btn pri" onclick="setup_add_save(c.id)">Add</button>
+            <button class="btn" onclick="setup_add_cancel()">Cancel</button>
+          </div>
+          <div class="msg bad" w-if="c.adding">{add_msg}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- look: theme, accent, density, with a live preview ---------- -->
+    <div w-if="setup_current == 'look'" class="wstep">
+      <h2 class="wh">Appearance</h2>
+      <div class="lookrow">
+        <div class="lookopts">
+          <!-- every button changes the REAL settings (theme, accent, text size, corners) -->
+          <div class="frow" w-for="r in setup_look_rows">
+            <span class="lbl">{r.name}</span>
+            <span class="seg"><button class="btn" class:on="o.selected" w-for="o in r.options" onclick="setup_choose(r.key, o.name)">{o.name}</button></span>
+          </div>
+        </div>
+        <!-- a little drawing of the browser that follows the layout / theme / accent / density -->
+        <div class="mock" class:mh="is_horizontal">
+          <div class="mock-nav"><i class="mock-dot"></i><i class="mock-dot"></i><i class="mock-line"></i><i class="mock-line short"></i><i class="mock-line"></i></div>
+          <div class="mock-page"><div class="mock-h"></div><i class="mock-line wide"></i><i class="mock-line wide"></i><i class="mock-line short"></i><div class="mock-btn">Button</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- privacy (Advanced and up) ---------- -->
+    <div w-if="setup_current == 'privacy'" class="wstep">
+      <h2 class="wh">Privacy</h2>
+      <div class="frow" w-for="r in setup_privacy_rows">
+        <span class="lbl">{r.name}</span>
+        <span class="seg"><button class="btn" class:on="o.selected" w-for="o in r.options" onclick="setup_choose(r.key, o.name)">{o.name}</button></span>
+      </div>
+    </div>
+
+    <!-- ---------- net: proxy + DNS (Tinkerer and NERD) ---------- -->
+    <div w-if="setup_current == 'net'" class="wstep">
+      <h2 class="wh">Networking</h2>
+      <div class="frow" w-for="r in setup_net_rows">
+        <span class="lbl">{r.name}</span>
+        <span class="seg"><button class="btn" class:on="o.selected" w-for="o in r.options" onclick="setup_choose(r.key, o.name)">{o.name}</button></span>
+      </div>
+      <!-- these two boxes only show when Manual proxy / Custom DNS is chosen -->
+      <input class="fld mono" w-if="setup_manual_proxy" placeholder="proxy.example:8080" w-model="proxy_host" aria-label="Proxy host">
+      <input class="fld mono" w-if="setup_custom_doh" placeholder="https://dns.example/dns-query" w-model="doh_url" aria-label="DNS over HTTPS address">
+    </div>
+
+    <!-- ---------- mods: starter mods (Advanced and up) ---------- -->
+    <div w-if="setup_current == 'mods'" class="wstep">
+      <h2 class="wh">Starter mods</h2>
+      <p class="muted">Optional. Each one lists what it is allowed to do. You can add or remove mods later in Carbon Bonds.</p>
+      <div class="grid2">
+        <button class="mcard" class:on="m.selected" w-for="m in setup_mods" onclick="setup_toggle_mod(m.id)">
+          <span class="optn"><b>{m.name}</b> <span class="tag">{m.cat}</span></span>
+          <span class="muted">{m.desc}</span>
+          <span class="perm" class:warnt="m.warn">{m.perm}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ---------- review ---------- -->
+    <div w-if="setup_current == 'review'" class="wstep">
+      <h2 class="wh">Review</h2>
+      <div class="panel">
+        <div class="kv" w-for="r in setup_summary"><span class="lbl">{r.k}</span><span>{r.v}</span></div>
+      </div>
+      <!-- NERD mode also shows the settings file that would be written -->
+      <div class="panel" w-if="setup_is_nerd">
+        <div class="ptitle">carbon.toml</div>
+        <pre class="mono tomlbox">{setup_toml}</pre>
+      </div>
+    </div>
+
+    <!-- ---------- install: fake progress bar ---------- -->
+    <div w-if="setup_current == 'install'" class="wstep">
+      <h2 class="wh">{install_title}</h2>
+      <div class="bar big"><div class="bar-in" style="{install_bar}"></div></div>
+      <p class="muted">{install_stage} · {install_pct}%</p>
+    </div>
+
+    <!-- ---------- done ---------- -->
+    <div w-if="setup_current == 'done'" class="wstep">
+      <h2 class="wh">Carbon is ready.</h2>
+      <p class="muted">Nothing was installed. This is a design prototype.</p>
+    </div>
+  </div>
+
+  <!-- ================= footer: progress dots, Back, Continue ================= -->
+  <div class="wfoot">
+    <button class="btn" disabled="{setup_back_disabled}" onclick="setup_back()">Back</button>
+    <div class="grow dots"><i class="pdot" class:on="d.done" w-for="d in setup_dots"></i></div>
+    <button class="btn pri" disabled="{setup_next_disabled}" onclick="setup_next()">{setup_next_label}</button>
+  </div>
+</div>
+</div>
+    <div class="w-view" w-if="v_main == 'bonds'"><!--
+  ==========================================================================================
+  CARBON BONDS SCREEN  (views/bonds.html)          logic: index.rs, section 9
+  ==========================================================================================
+  A make-believe module store. Nothing is downloaded: it only flips flags in index.rs.
+  (All listings are sample data. They are not real packages.)
+
+  Layout:
+    LEFT    views (Discover / Installed / Updates) and categories
+    MIDDLE  search box, tier filter, the Featured card, and the grid of module cards
+    RIGHT   details of the selected module + Install / Update / Remove
+
+  How it works: the lists are `&self` methods in index.rs (bonds_items, bonds_detail ...).
+  They filter the module list using bonds_view / bonds_cat / bonds_tier / bonds_query, so
+  typing in the search box filters live.
+  ==========================================================================================
+-->
+<div class="cr screen" class:light="is_light" style="{root_style}">
+
+  <div class="sh">
+    <button class="btn" onclick="show_browser()">← Back to browser</button>
+    <h1 class="st">Carbon Bonds</h1>
+    <div class="grow"></div>
+    <span class="note">All listings are sample data for this design. Not real packages.</span>
+  </div>
+
+  <div class="cols">
+
+    <!-- ================= LEFT: views + categories ================= -->
+    <div class="panel colL">
+      <button class="node" class:on="v.current" w-for="v in bonds_views" onclick="bonds_set_view(v.name)">
+        <span>{v.name}</span><small>{v.count}</small>
+      </button>
+      <div class="ptitle gap">Categories</div>
+      <button class="node" class:on="c.current" w-for="c in bonds_cats" onclick="bonds_set_cat(c.name)"><span>{c.name}</span></button>
+    </div>
+
+    <!-- ================= MIDDLE: search, filters, cards ================= -->
+    <div class="colM">
+      <div class="erow">
+        <input class="fld grow" placeholder="Search modules" w-model="bonds_query" aria-label="Search modules">
+        <span class="seg">
+          <button class="btn" class:on="t.current" w-for="t in bonds_tiers" onclick="bonds_set_tier(t.name)">{t.name}</button>
+        </span>
+      </div>
+
+      <!-- Featured banner: only on the plain Discover view -->
+      <button class="panel feat" w-if="bonds_show_featured" onclick="bonds_select(bonds_featured.id)">
+        <span class="tag">Featured</span>
+        <b class="ft">{bonds_featured.name}</b>
+        <span class="muted">{bonds_featured.desc}</span>
+        <span class="muted">{bonds_featured.state}</span>
+      </button>
+
+      <!-- the grid. Each card is a button that opens its details on the right. -->
+      <div class="grid2">
+        <button class="mcard" class:on="m.current" w-for="m in bonds_items" onclick="bonds_select(m.id)">
+          <span class="optn"><b>{m.name}</b> <span class="tag">{m.tier}</span></span>
+          <span class="muted">{m.desc}</span>
+          <span class="mfoot"><span class="muted">{m.slot}</span><span class="grow"></span><span class="state" class:inst="m.installed">{m.state}</span></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ================= RIGHT: details ================= -->
+    <div class="panel colR2">
+      <div class="ft">{bonds_detail.name}</div>
+      <div class="optn"><span class="tag">{bonds_detail.tier}</span><span class="tag">Slot: {bonds_detail.slot}</span></div>
+      <div class="muted pgap">{bonds_detail.desc}</div>
+
+      <div class="kv"><span class="lbl">Version</span><span>{bonds_detail.version}</span></div>
+      <div class="kv"><span class="lbl">Works with</span><span>{bonds_detail.compat}</span></div>
+      <div class="kv"><span class="lbl">Permissions</span><span>{bonds_detail.perms}</span></div>
+      <div class="kv"><span class="lbl">Needs</span><span>{bonds_detail.deps}</span></div>
+      <div class="kv"><span class="lbl">Conflicts with</span><span>{bonds_detail.conf}</span></div>
+
+      <!-- warning: another module holds the slot, or the module is experimental -->
+      <div class="note" w-if="bonds_detail.warn">{bonds_detail.warn_text}</div>
+
+      <div class="ptitle gap">Options</div>
+      <button class="kv optrow" w-for="o in bonds_detail.options" onclick="bonds_option()"><span>{o.name}</span><span class="mono">{o.value}</span></button>
+
+      <!-- action buttons: which ones show depends on installed / update state -->
+      <div class="erow gap">
+        <button class="btn pri" w-if="bonds_detail.can_install" onclick="bonds_install()">{bonds_detail.install_label}</button>
+        <button class="btn pri" w-if="bonds_detail.can_update" onclick="bonds_update()">Update</button>
+        <button class="btn" w-if="bonds_detail.installed" onclick="bonds_remove()">Remove</button>
+      </div>
+      <div class="muted">{bonds_note}</div>
+    </div>
+  </div>
+</div>
+</div><div class="w-view" w-if="v_main == 'browser'"><!--
+  ==========================================================================================
+  BROWSER SCREEN  (views/browser.html)
+  ==========================================================================================
+  The main browser window. It is also used as the live preview inside Config and Setup,
+  so everything here follows the shared look settings (theme, accent, text size, radius).
+
+  Page map (top to bottom):
+    1. VERTICAL layout:   left sidebar (tabs, pinned tabs, workspaces) or the collapsed rail
+    2. HORIZONTAL layout: tab strip along the top
+    3. MAIN column:       toolbar + bookmarks (horizontal only), page area, side panel
+    4. STATUS bar:        the "Resource monitor" mod
+    5. OVERLAYS:          address bar, main menu, workspace manager, tab palette
+
+  Classes on the root element switch the "mods" on (see style.css, section MODS):
+    .horz  horizontal layout      .term  terminal navigation      .tree  tree tabs
+  Data comes from index.rs (section 6, BROWSER). Handlers are plain function calls.
+  ==========================================================================================
+-->
+<div class="cr" class:light="is_light" class:horz="is_horizontal" class:term="mod_nav == 'terminal'" class:tree="mod_tabs == 'tree'" style="{root_style}">
+
+  <!-- ===================== VERTICAL: sidebar ===================== -->
+  <div class="side" class:col="!sidebar_open" style="width: {sidebar_px}px" w-if="is_vertical">
+
+    <!-- expanded sidebar -->
+    <div class="side-in" w-if="sidebar_open">
+      <div class="row bar-top">
+        <button class="b" onclick="toggle_sidebar()" aria-label="Collapse sidebar"><x-icon d="M3.5 5h17v14h-17zM9.5 5v14"></x-icon></button>
+        <div class="grow"></div>
+        <button class="b" aria-label="Back"><x-icon d="M15 18l-6-6 6-6"></x-icon></button>
+        <button class="b" disabled aria-label="Forward"><x-icon d="M9 18l6-6-6-6"></x-icon></button>
+        <button class="b" class:sel="loading" onclick="reload()" aria-label="Reload"><x-icon d="M20 12a8 8 0 1 1-2.5-5.8L20 8M20 3v5h-5"></x-icon></button>
+      </div>
+
+      <button class="zurl" onclick="open_omni()" aria-label="Address and search">
+        <span class="prompt mono" w-if="mod_nav == 'terminal'">&gt;</span>
+        <x-icon-sm d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z" w-if="mod_nav != 'terminal'"></x-icon-sm>
+        <span class="h">{cur_host}</span><span class="p">{cur_path}</span>
+      </button>
+
+      <div class="pins">
+        <button class="pin" class:act="t.active" w-for="t in pinned" onclick="pick_tab(t.id)" aria-label="{t.title}"><span class="fv big">{t.fav}</span></button>
+      </div>
+
+      <div class="tabs-scroll">
+        <!-- group header: "Release 0.9", or "~/release-0.9" when Tree tabs is on -->
+        <div class="gh" class:treegh="mod_tabs == 'tree'" w-if="has_group"><i class="gdot" w-if="mod_tabs != 'tree'"></i>{group_label}</div>
+        <div class="tabr" class:act="t.active" class:dis="t.dim" class:ld="t.loading" class:err="t.error" w-for="t in group_tabs">
+          <button class="t" onclick="pick_tab(t.id)"><span class="pre mono" w-if="mod_tabs == 'tree'">{t.pre}</span><span class="fv">{t.fav}</span><span class="tt">{t.title}</span></button>
+          <button class="x" onclick="close_tab(t.id)" aria-label="Close tab"><x-icon-sm d="M18 6L6 18M6 6l12 12"></x-icon-sm></button>
+        </div>
+
+        <div class="sep"></div>
+        <button class="tabr newtab" onclick="new_tab()"><x-icon-sm d="M12 5v14M5 12h14"></x-icon-sm><span>New Tab</span></button>
+
+        <div class="tabr" class:act="t.active" class:dis="t.dim" class:ld="t.loading" class:err="t.error" w-for="t in rest_tabs">
+          <button class="t" onclick="pick_tab(t.id)"><span class="pre mono" w-if="mod_tabs == 'tree'">{t.pre}</span><span class="fv">{t.fav}</span><span class="tt">{t.title}</span></button>
+          <button class="x" onclick="close_tab(t.id)" aria-label="Close tab"><x-icon-sm d="M18 6L6 18M6 6l12 12"></x-icon-sm></button>
+        </div>
+      </div>
+
+      <div class="media" w-if="ws == 'research'">
+        <span class="fv yt">Y</span><span class="grow"></span>
+        <x-icon-sm d="M6 5v14M18 5L9 12l9 7z"></x-icon-sm>
+        <x-icon-sm d="M8 5v14M16 5v14"></x-icon-sm>
+        <x-icon-sm d="M18 5v14M6 5l9 7-9 7z"></x-icon-sm>
+      </div>
+
+      <div class="row bar-bottom">
+        <button class="b" onclick="toggle_menu()" aria-label="Main menu"><x-icon d="M4 7h16M4 12h16M4 17h16"></x-icon></button>
+        <button class="b" class:sel="panel_open" onclick="toggle_panel()" aria-label="Extensions"><x-icon d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM15.5 13v7M13 16.5h7"></x-icon></button>
+        <div class="grow"></div>
+        <button class="dot" class:sel="w.current" w-for="w in workspaces" onclick="pick_workspace(w.id)" aria-label="{w.name}"></button>
+        <div class="grow"></div>
+        <button class="b" onclick="open_ws_manager()" aria-label="Workspaces"><x-icon d="M12 5v14M5 12h14"></x-icon></button>
+      </div>
+      <button class="rz" onclick="cycle_sidebar_width()" aria-label="Resize sidebar"></button>
+    </div>
+
+    <!-- collapsed rail -->
+    <div class="rail" w-if="!sidebar_open">
+      <button class="b" onclick="toggle_sidebar()" aria-label="Expand sidebar"><x-icon d="M3.5 5h17v14h-17zM9.5 5v14"></x-icon></button>
+      <div class="gap8"></div>
+      <button class="pin rail-pin" class:act="t.active" w-for="t in ws_tabs" onclick="pick_tab(t.id)" aria-label="{t.title}"><span class="fv">{t.fav}</span></button>
+      <button class="b" onclick="new_tab()" aria-label="New tab"><x-icon d="M12 5v14M5 12h14"></x-icon></button>
+      <div class="grow"></div>
+      <button class="dot vdot" class:sel="w.current" w-for="w in workspaces" onclick="pick_workspace(w.id)" aria-label="{w.name}"></button>
+    </div>
+  </div>
+
+  <!-- ===================== HORIZONTAL: tab strip ===================== -->
+  <div class="hstrip" w-if="is_horizontal">
+    <button class="b wsb" style="color: {ws_color}" onclick="open_ws_manager()" aria-label="Workspaces">
+      <x-icon d="{ws_icon}"></x-icon><span class="wsn">{ws_name}</span><x-icon-sm d="M6 9l6 6 6-6"></x-icon-sm>
+    </button>
+    <span class="vsep"></span>
+    <div class="tabr htab" class:act="t.active" class:pinned="t.pinned" class:dis="t.dim" class:ld="t.loading" class:err="t.error" w-for="t in ws_tabs">
+      <button class="t" onclick="pick_tab(t.id)"><span class="fv">{t.fav}</span><span class="tt" w-if="!t.pinned">{t.title}</span></button>
+      <button class="x" w-if="!t.pinned" onclick="close_tab(t.id)" aria-label="Close tab"><x-icon-sm d="M18 6L6 18M6 6l12 12"></x-icon-sm></button>
+    </div>
+    <button class="b hb" onclick="new_tab()" aria-label="New tab"><x-icon d="M12 5v14M5 12h14"></x-icon></button>
+    <div class="grow"></div>
+    <button class="b hb" onclick="toggle_palette()" aria-label="Search tabs"><x-icon d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20.5 20.5l-4.6-4.6"></x-icon></button>
+  </div>
+
+  <!-- ===================== main column ===================== -->
+  <div class="main">
+
+    <!-- horizontal toolbar -->
+    <div class="tb" w-if="is_horizontal">
+      <button class="b" aria-label="Back"><x-icon d="M15 18l-6-6 6-6"></x-icon></button>
+      <button class="b" disabled aria-label="Forward"><x-icon d="M9 18l6-6-6-6"></x-icon></button>
+      <button class="b" class:sel="loading" onclick="reload()" aria-label="Reload"><x-icon d="M20 12a8 8 0 1 1-2.5-5.8L20 8M20 3v5h-5"></x-icon></button>
+      <div class="url" onclick="open_omni()">
+        <span class="prompt mono" w-if="mod_nav == 'terminal'">&gt;</span>
+        <x-icon-sm d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z" w-if="mod_nav != 'terminal'"></x-icon-sm>
+        <button class="urlbtn" aria-label="Address and search"><span class="h">{cur_host}</span><span class="p">{cur_path}</span></button>
+        <button class="eng" onclick="open_omni()" aria-label="Search engine"><span class="mono eks">{engine_key}</span>{engine_name}</button>
+      </div>
+      <!-- Minimal toolbar mod hides the next three buttons -->
+      <button class="b" w-if="mod_toolbar != 'minimal'" onclick="toggle_panel()" aria-label="Extensions"><x-icon d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM15.5 13v7M13 16.5h7"></x-icon></button>
+      <button class="b" w-if="mod_toolbar != 'minimal'" aria-label="Privacy: 12 trackers blocked"><x-icon d="M12 3l7.5 2.8v5.7c0 4.6-3.1 7.7-7.5 9.5-4.4-1.8-7.5-4.9-7.5-9.5V5.8z"></x-icon></button>
+      <button class="b" aria-label="Downloads"><x-icon d="M12 4v11M7.5 11L12 15.5 16.5 11M5 20h14"></x-icon></button>
+      <button class="b" w-if="mod_toolbar != 'minimal'" aria-label="Profile"><span class="fv avatar">A</span></button>
+      <button class="b" onclick="toggle_menu()" aria-label="Main menu"><x-icon d="M4 7h16M4 12h16M4 17h16"></x-icon></button>
+    </div>
+    <div class="bm" w-if="is_horizontal">
+      <button class="b bmb" w-for="x in bookmarks"><span class="fv tiny">{x.letter}</span>{x.a}</button>
+    </div>
+
+    <!-- content row: page + optional panels -->
+    <div class="cw">
+      <div class="card sidepanel left" w-if="panel_open && is_horizontal">
+        <div class="row ptabs"><button class="b" class:sel="p.current" w-for="p in panel_tabs" onclick="pick_panel_tab(p.key)" aria-label="{p.name}"><x-icon d="{p.icon}"></x-icon></button></div>
+        <div class="gh">{panel_title}</div>
+        <div class="li" w-for="r in panel_rows"><span class="ell">{r.a}</span><small>{r.b}</small></div>
+      </div>
+
+      <div class="pane">
+        <!-- article -->
+        <div w-if="page == 'article'">
+          <div class="pnav"><b>Field Notes</b><span>Essays</span><span>Archive</span><span>About</span></div>
+          <div class="pg">
+            <div class="hero">Illustration · sample page</div>
+            <h1>{cur_title}</h1>
+            <div class="by">Mara Ellison · 9 min read · sample article</div>
+            <p>Software gets louder when nobody is allowed to remove anything. Every release adds a button, and every button wants a place near the top. After a few years the window looks busy even when you are doing nothing at all.</p>
+            <blockquote>A quiet interface is not an empty one. It is one where each thing on screen earned its spot.</blockquote>
+            <p>We kept a simple rule while drafting the new layout: if you cannot say who needs it every day, it moves into a menu. The surprising result was that people stopped hunting for things. They knew where to look because there was less to look through.</p>
+            <p>The second rule was ownership. Anything that sits in your way should be something you can swap out, hide or rearrange without asking permission.</p>
+          </div>
+        </div>
+
+        <!-- docs -->
+        <div w-if="page == 'docs'">
+          <div class="pnav"><b>Carbon Docs</b><span>Guide</span><span>Reference</span><span>Bonds</span></div>
+          <div class="docs">
+            <div class="toc"><b>Modules</b><span>Overview</span><span>Module contracts</span><span>Slots</span><span>Permissions</span></div>
+            <div class="pg docpg">
+              <h1 class="h1s">{cur_title}</h1>
+              <p>A module fills one slot in the browser, such as the address bar or the tab list. It receives state and emits events, and never reaches into other modules.</p>
+              <code class="dcode">slot: "tabs"<br>needs: ["tabs.read", "tabs.move"]<br>emits: ["tab.select", "tab.close"]</code>
+              <p>Two modules cannot hold the same slot. Installing a second one offers to replace the first and keeps your previous setup so you can restore it.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- repo -->
+        <div w-if="page == 'repo'">
+          <div class="pnav"><b>carbon-core</b><span>Code</span><span>Issues</span><span>Pull requests</span></div>
+          <div class="pg wide">
+            <h1 class="h1s">{cur_title}</h1>
+            <div class="by">Opened by an example contributor · sample issue</div>
+            <p>When a tab group is restored after a crash, tabs lose their tree depth and come back as a flat list. Expected: depth is restored along with the group.</p>
+            <code class="dcode">1. open three tabs from a link in the first one<br>2. force quit<br>3. restore session → depth is gone</code>
+            <p>Likely related to how the tab module reports parent ids on close.</p>
+          </div>
+        </div>
+
+        <!-- search results -->
+        <div w-if="page == 'results'">
+          <div class="pnav"><b>{results_engine}</b><span>All</span><span>Images</span><span>News</span></div>
+          <div class="pg narrowpg">
+            <div class="by">Results for “{results_query}” · sample results page, not a real search</div>
+            <div class="res"><div class="u">carbon.example › docs</div><div class="tt2">Module contracts · Carbon docs</div><div class="ds">How a module fills a slot, which permissions it asks for and how replacement works.</div></div>
+            <div class="res"><div class="u">notes.example › quiet-interfaces</div><div class="tt2">On quiet interfaces</div><div class="ds">An essay on removing buttons until people stop hunting for things.</div></div>
+            <div class="res"><div class="u">ux.example › tree-tabs</div><div class="tt2">Tree-style tabs, ten years on</div><div class="ds">What worked, what did not, and why people keep coming back to them.</div></div>
+          </div>
+        </div>
+
+        <!-- new-tab page, calm version (default dashboard) -->
+        <div class="newtab-pg" w-if="page == 'newtab' && mod_dash == 'default'">
+          <div class="calm">
+            <div class="greet">Good evening</div>
+            <div class="url big-url" onclick="open_omni()"><x-icon-sm d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20.5 20.5l-4.6-4.6"></x-icon-sm><span>Search {engine_name} or enter address</span></div>
+            <div class="row tiles">
+              <button class="b tile" w-for="x in bookmarks"><span class="fv tilefv">{x.letter}</span><span class="tilet">{x.a}</span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- new-tab page, "Widget dashboard" mod: a grid of cards -->
+        <div class="newtab-pg" w-if="page == 'newtab' && mod_dash == 'widgets'">
+          <div class="wgrid">
+            <div class="card wcard">
+              <div class="wt">Bookmarks</div>
+              <div class="li" w-for="x in bookmarks"><span class="fv tiny">{x.letter}</span><span class="ell">{x.a}</span></div>
+            </div>
+            <div class="card wcard">
+              <div class="wt">Weather</div>
+              <div class="wbig">18°</div>
+              <div class="wsmall">Partly cloudy · sample data</div>
+            </div>
+            <div class="card wcard">
+              <div class="wt">Today</div>
+              <div class="li"><span class="mono">09:30</span><span>Standup</span></div>
+              <div class="li"><span class="mono">13:00</span><span>Module review</span></div>
+              <div class="li"><span class="mono">16:15</span><span>Release notes</span></div>
+            </div>
+            <div class="card wcard">
+              <div class="wt">System</div>
+              <div class="wsmall">CPU</div><div class="bar"><div class="bar-in" style="width: 22%"></div></div>
+              <div class="wsmall">Memory</div><div class="bar"><div class="bar-in" style="width: 48%"></div></div>
+              <div class="wsmall">Disk</div><div class="bar"><div class="bar-in" style="width: 61%"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- error -->
+        <div class="pg errpg" w-if="page == 'err'">
+          <h1 class="errh">This page did not load</h1>
+          <p>The connection to {cur_host} was reset. Your other tabs are unaffected.</p>
+          <button class="b try" onclick="reload()">Try again</button>
+        </div>
+
+        <!-- reader mode -->
+        <div class="reader" w-if="reader">
+          <div class="reader-in">
+            <div class="row reader-top"><span>Reader mode</span><span>Aa</span><span>9 min</span><span class="grow"></span><button class="b" onclick="close_reader()" aria-label="Close reader"><x-icon-sm d="M18 6L6 18M6 6l12 12"></x-icon-sm></button></div>
+            <h1 class="reader-h">On quiet interfaces</h1>
+            <p class="reader-p">Software gets louder when nobody is allowed to remove anything. Every release adds a button, and every button wants a place near the top.</p>
+            <p class="reader-p">We kept a simple rule while drafting the new layout: if you cannot say who needs it every day, it moves into a menu.</p>
+          </div>
+        </div>
+
+        <!-- picture in picture -->
+        <div class="pip" w-if="pip">
+          <div class="pip-body"><x-icon d="M8 5v14l11-7z"></x-icon></div>
+          <div class="row pip-bar"><span class="grow">Sample video · picture-in-picture</span><button class="b" onclick="close_pip()" aria-label="Close"><x-icon-sm d="M18 6L6 18M6 6l12 12"></x-icon-sm></button></div>
+        </div>
+      </div>
+
+      <div class="pane split" w-if="split">
+        <div class="pnav"><b>Carbon Docs</b></div>
+        <div class="pg splitpg">
+          <h1 class="h1s">Config reference</h1>
+          <p>Split view keeps two pages side by side. Drag the divider to resize, or drop a tab on either side.</p>
+          <code class="dcode">layout: "vertical"<br>search.default: "ddg"</code>
+        </div>
+      </div>
+
+      <div class="card sidepanel" w-if="panel_open && is_vertical">
+        <div class="row ptabs"><button class="b" class:sel="p.current" w-for="p in panel_tabs" onclick="pick_panel_tab(p.key)" aria-label="{p.name}"><x-icon d="{p.icon}"></x-icon></button></div>
+        <div class="gh">{panel_title}</div>
+        <div class="li" w-for="r in panel_rows"><span class="ell">{r.a}</span><small>{r.b}</small></div>
+      </div>
+    </div>
+
+    <!-- ===================== STATUS bar: "Resource monitor" mod ===================== -->
+    <div class="status mono" w-if="mod_status == 'monitor'">
+      <span>net up 14ms</span><span>mem 1.2G</span><span>cpu 6%</span><span>procs {tab_count}</span>
+      <span>12 blocked</span><span>dl 42%</span><span class="grow"></span><span>sample data</span>
+    </div>
+  </div>
+
+  <!-- ===================== overlays ===================== -->
+
+  <!-- address bar / command bar -->
+  <button class="cbk" w-if="omni_open" onclick="close_omni()" aria-label="Close"></button>
+  <div class="cbar" w-if="omni_open">
+    <div class="row cin">
+      <x-icon d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20.5 20.5l-4.6-4.6"></x-icon>
+      <input class="qin" placeholder="Search or enter address" w-model="q" onkeydown.enter="go()" onkeydown.escape="close_omni()" autofocus>
+      <button class="eng" onclick="cycle_engine()" aria-label="Change search engine"><span class="mono eks">{engine_key}</span>{engine_name}</button>
+    </div>
+    <div class="sugs">
+      <button class="li" class:f="s.focus" w-for="(s, i) in suggestions" onclick="pick_suggestion(i)">
+        <x-icon-sm d="{s.icon}"></x-icon-sm><span class="ell">{s.label}</span><small>{s.hint}</small>
+      </button>
+    </div>
+    <div class="row chiprow">
+      <span>Search with</span>
+      <button class="eng chip" class:act="c.current" w-for="c in chips" onclick="set_engine(c.key)"><span class="mono eks">{c.short}</span></button>
+    </div>
+  </div>
+
+  <!-- main menu -->
+  <button class="cbk clear" w-if="menu_open" onclick="toggle_menu()" aria-label="Close menu"></button>
+  <div class="menu" class:menu-h="is_horizontal" w-if="menu_open">
+    <div w-for="m in menu_items">
+      <hr w-if="m.rule">
+      <button class="li mi" w-if="!m.rule" onclick="menu_action(m.key)"><span>{m.label}</span><small>{m.hint}</small></button>
+    </div>
+  </div>
+
+  <!-- workspace manager -->
+  <div class="sc" w-if="ws_manager">
+    <div class="dlg">
+      <div class="row dlg-head"><b class="dlg-title">Workspaces</b><button class="b" onclick="close_ws_manager()" aria-label="Close"><x-icon d="M18 6L6 18M6 6l12 12"></x-icon></button></div>
+      <div class="row wsrow" class:cur="w.current" w-for="w in workspaces">
+        <button class="b" style="color: {w.color}" onclick="pick_workspace(w.id)" aria-label="Switch"><x-icon d="{w.icon}"></x-icon></button>
+        <div class="grow"><div class="wsname">{w.name}</div><div class="wsmeta">{w.tabs} tabs · search: {w.engine_name}</div></div>
+        <button class="b" aria-label="Rename">Rename</button>
+        <button class="b" aria-label="Icon and colour">Icon</button>
+      </div>
+      <div class="row newws"><x-icon d="M12 5v14M5 12h14"></x-icon><span>New workspace</span><span class="grow"></span><span class="newws-note">Own tabs, icon, colour, search engine and modules</span></div>
+    </div>
+  </div>
+
+  <!-- tab search palette -->
+  <div class="sc top" w-if="palette">
+    <div class="dlg pal">
+      <div class="row palhead"><x-icon d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20.5 20.5l-4.6-4.6"></x-icon><span>Search tabs, bookmarks and commands</span></div>
+      <div class="sugs">
+        <button class="li f" onclick="toggle_palette()"><span>Switch to tab…</span><small class="kbd">ctrl k</small></button>
+        <button class="li" onclick="toggle_palette()"><span>New workspace</span></button>
+        <button class="li" onclick="toggle_palette()"><span>Search with another engine</span><small class="kbd">!</small></button>
+        <button class="li" onclick="toggle_palette()"><span>Open Carbon Bonds</span></button>
+        <button class="li" onclick="toggle_palette()"><span>Open Carbon Config</span></button>
+        <button class="li" onclick="toggle_palette()"><span>Switch layout</span><small class="kbd">ctrl shift l</small></button>
+      </div>
+    </div>
+  </div>
+</div>
+</div><div class="w-view" w-if="v_main == 'config-left'"><!--
+  CARBON CONFIG: left column  (views/config-left.html)
+  The "component hierarchy": one line per slot of the browser. Clicking a line selects it
+  (config_select in index.rs) and the right column shows that slot's options.
+-->
+<div class="cr cfgwrap cfgL" class:light="is_light" style="{root_style}">
+  <div class="panel colL">
+    <div class="ptitle">Browser</div>
+    <!-- one line per slot. n.current highlights the selected one -->
+    <button class="node" class:on="n.current" w-for="n in config_tree" onclick="config_select(n.key)">
+      <span class="ell">{n.name}</span><small>{n.state}</small>
+    </button>
+  </div>
+</div>
+</div><div class="w-view" w-if="v_main == 'config-right'"><!--
+  CARBON CONFIG: right column  (views/config-right.html)      logic: index.rs, section 8
+  Three boxes: the selected slot's choices, Appearance, and the settings text.
+  Picking an option writes mod_nav / mod_tabs / mod_toolbar / mod_dash / mod_status, and
+  views/browser.html reads those fields, so the preview in the middle changes at once.
+-->
+<div class="cr cfgwrap cfgR" class:light="is_light" style="{root_style}">
+    <div class="colR">
+
+        <!-- ---- the selected slot ---- -->
+      <div class="panel">
+        <div class="ptitle">{config_title}</div>
+        <div class="muted pgap">{config_note}</div>
+
+        <!-- choices (only for slots that have mods) -->
+        <button class="opt" class:on="o.current" w-for="o in config_options" onclick="config_pick(o.value)">
+          <span class="optn"><b>{o.name}</b> <span class="tag">{o.src}</span></span>
+          <span class="muted">{o.desc}</span>
+        </button>
+
+        <!-- the Sidebar slot: show or hide the bookmarks/history panel -->
+        <button class="btn" w-if="config_is_side" onclick="toggle_panel()">{panel_button_label}</button>
+      </div>
+
+      <!-- ---- appearance ---- -->
+      <div class="panel">
+        <div class="ptitle">Appearance</div>
+
+        <div class="frow"><span class="lbl">Theme</span>
+          <span class="seg">
+            <button class="btn" class:on="is_dark" onclick="set_theme('dark')">Dark</button>
+            <button class="btn" class:on="is_light" onclick="set_theme('light')">Light</button>
+          </span>
+        </div>
+
+        <div class="frow"><span class="lbl">Layout</span>
+          <span class="seg">
+            <button class="btn" class:on="is_vertical" onclick="set_layout('vertical')">Vertical</button>
+            <button class="btn" class:on="is_horizontal" onclick="set_layout('horizontal')">Horizontal</button>
+          </span>
+        </div>
+
+        <div class="frow"><span class="lbl">Accent</span>
+          <span class="seg">
+            <!-- each dot is coloured by its own value: style="background: {s.color}" -->
+            <button class="swatch" class:on="s.current" w-for="s in accent_swatches" style="background: {s.color}" onclick="set_accent(s.name)" aria-label="{s.name}"></button>
+          </span>
+        </div>
+
+        <!-- sliders write straight into font_size / radius (w-model), the preview follows -->
+        <div class="frow"><span class="lbl">Text size <span class="mono">{font_size}</span></span>
+          <input type="range" class="rng" min="12" max="16" w-model="font_size" aria-label="Text size">
+        </div>
+        <div class="frow"><span class="lbl">Corners <span class="mono">{radius}</span></span>
+          <input type="range" class="rng" min="0" max="20" w-model="radius" aria-label="Corner radius">
+        </div>
+
+        <div class="frow"><span class="lbl">Animations</span>
+          <button class="btn" onclick="toggle_animations()">{animations_label}</button>
+        </div>
+      </div>
+
+      <!-- ---- settings text ---- -->
+      <div class="panel">
+        <div class="ptitle">Settings text</div>
+        <!-- Edit it and press Apply. Anything it does not understand is ignored. -->
+        <textarea class="fld mono jsonbox" w-model="config_edit" aria-label="Settings text"></textarea>
+        <div class="erow">
+          <button class="btn pri" onclick="config_apply()">Apply</button>
+          <button class="btn" onclick="config_reset()">Restore defaults</button>
+          <span class="muted">{config_msg}</span>
+        </div>
+      </div>
+    </div>
+</div>
+</div><div class="w-view" w-if="v_main == 'config-top'"><!--
+  CARBON CONFIG: top bar  (views/config-top.html)
+  ------------------------------------------------------------------------------------------
+  The Config screen is built from FOUR views placed side by side by index.html:
+      config-top    this bar
+      config-left   the component hierarchy (which slot to change)
+      browser       the REAL browser, in the middle, as a live preview
+      config-right  options for the selected slot, appearance, settings text
+  Which views are shown for each screen is decided by v_top/v_left/v_main/v_right in index.rs.
+-->
+<div class="cr cfgwrap" class:light="is_light" style="{root_style}">
+  <div class="sh">
+    <button class="btn" onclick="show_browser()">← Back to browser</button>
+    <h1 class="st">Carbon Config</h1>
+    <div class="grow"></div>
+    <span class="muted">Click around in the preview: it is the real browser.</span>
+  </div>
+</div>
+</div><div class="w-view" w-if="v_main == 'none'"><!-- Empty on purpose: the "none" view, used by index.html for a slot that should show nothing. -->
+</div><div class="w-view" w-if="v_main == 'search'"><!--
+  ==========================================================================================
+  SEARCH ENGINES SCREEN  (views/search.html)       logic: index.rs, section 7
+  ==========================================================================================
+  Three boxes:
+    1. The engine list      one row per engine: default dot, name, shortcut, URL, move, remove
+    2. Add a search engine  a small form with validation messages
+    3. Per workspace        each workspace can use its own engine (click to cycle)
+  Under them: a test line that shows the URL the default engine would open.
+
+  The shortcut and URL boxes are bound with w-model="e.kw" / "e.url". "e" is the row of the
+  w-for loop, so typing edits that engine directly. The address bar chips in the browser read
+  the same list, so a change here shows up there straight away.
+  ==========================================================================================
+-->
+<div class="cr screen" class:light="is_light" style="{root_style}">
+
+  <!-- header: back button + title -->
+  <div class="sh">
+    <button class="btn" onclick="show_browser()">← Back to browser</button>
+    <h1 class="st">Search engines</h1>
+    <div class="grow"></div>
+    <span class="muted">Type a shortcut before your search, like <span class="mono">!k cats</span>, to use that engine once.</span>
+  </div>
+
+  <div class="sbody">
+
+    <!-- ---------- 1. engine list ---------- -->
+    <div class="panel">
+      <div class="ptitle">Engines</div>
+      <div class="erow ehead">
+        <span class="ecol-dot"></span><span class="ecol-name">Name</span><span class="ecol-kw">Shortcut</span><span class="grow">Address (use %s for the search)</span><span class="ecol-act"></span>
+      </div>
+
+      <!-- one row per engine. i = the row number, passed to the move/remove handlers -->
+      <div class="erow" w-for="(e, i) in engines">
+        <!-- the round button = "make this the default". Filled when it is the default. -->
+        <button class="rdot" class:on="e.is_default" onclick="set_default_engine(e.id)" aria-label="Make default"></button>
+        <span class="ecol-name"><b>{e.name}</b> <span class="tag">{e.tag}</span></span>
+        <input class="fld mono ecol-kw" w-model="e.kw" aria-label="Shortcut">
+        <input class="fld mono grow" w-model="e.url" aria-label="Address">
+        <span class="ecol-act">
+          <button class="btn sm" onclick="move_engine_up(i)" aria-label="Move up">↑</button>
+          <button class="btn sm" onclick="move_engine_down(i)" aria-label="Move down">↓</button>
+          <button class="btn sm" onclick="remove_engine(i)">Remove</button>
+        </span>
+      </div>
+    </div>
+
+    <!-- ---------- 2. add a search engine ---------- -->
+    <div class="panel">
+      <div class="ptitle">Add a search engine</div>
+      <div class="erow">
+        <input class="fld" placeholder="Name" w-model="new_name" aria-label="Name">
+        <input class="fld mono" placeholder="!shortcut" w-model="new_kw" aria-label="Shortcut">
+        <input class="fld mono grow" placeholder="https://example.com/search?q=%s" w-model="new_url" aria-label="Address">
+        <button class="btn pri" onclick="add_engine()">Add engine</button>
+      </div>
+      <!-- green when it worked, red when the form was wrong -->
+      <div class="msg" class:ok="new_ok" class:bad="!new_ok">{new_msg}</div>
+    </div>
+
+    <!-- ---------- 3. per workspace ---------- -->
+    <div class="panel">
+      <div class="ptitle">Per workspace</div>
+      <div class="erow" w-for="r in ws_engine_rows">
+        <span class="ecol-name"><b>{r.name}</b></span>
+        <!-- click to step through: (default) → each engine → back to (default) -->
+        <button class="btn" onclick="cycle_workspace_engine(r.id)">{r.engine}</button>
+      </div>
+    </div>
+
+    <div class="muted mono">test: "carbon browser" → {engine_test}</div>
+  </div>
+</div>
+</div><div class="w-view" w-if="v_main == 'setup'"><!--
+  ==========================================================================================
+  INITIAL SETUP SCREEN  (views/setup.html)         logic: index.rs, section 10
+  ==========================================================================================
+  The first-run wizard. ONE step is shown at a time. Which step is decided by `setup_current`
+  (a method in index.rs that returns "welcome", "mode", "layout", ...). Each block below is
+  wrapped in w-if="setup_current == 'name'", so to add or edit a step, find its block here
+  and its name in `setup_steps()` in index.rs.
+
+  Steps (the mode you pick on step 2 adds or removes some):
+    welcome  mode  layout  engine  [comps]  look  [privacy]  [net]  [mods]  review  install  done
+
+  The footer (dots, Back, Continue) is always the same. Nothing is installed for real: the
+  install step is a progress bar driven by on_tick() in index.rs.
+  ==========================================================================================
+-->
+<div class="cr screen" class:light="is_light" style="{root_style}">
+
+  <div class="sh">
+    <button class="btn" onclick="show_browser()">← Back to browser</button>
+    <h1 class="st">Initial setup</h1>
+    <div class="grow"></div>
+    <span class="muted">{setup_step_label}</span>
+  </div>
+
+  <div class="sbody wiz">
+
+    <!-- ---------- welcome ---------- -->
+    <div w-if="setup_current == 'welcome'" class="wstep">
+      <h2 class="wh">Welcome to Carbon</h2>
+      <p class="muted">A browser you can take apart. This takes a few minutes, and you can change everything later in Carbon Config.</p>
+    </div>
+
+    <!-- ---------- mode: how many questions to ask ---------- -->
+    <div w-if="setup_current == 'mode'" class="wstep">
+      <h2 class="wh">How much do you want to choose?</h2>
+      <div class="grid2">
+        <button class="mcard" class:on="m.selected" w-for="m in setup_modes" onclick="setup_set_mode(m.value)">
+          <b>{m.name}</b><span class="muted">{m.desc}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ---------- layout: vertical or horizontal ---------- -->
+    <div w-if="setup_current == 'layout'" class="wstep">
+      <h2 class="wh">Choose a layout</h2>
+      <div class="grid2">
+        <!-- these buttons change the real layout, so the preview on the Look step matches -->
+        <button class="mcard" class:on="m.selected" w-for="m in setup_layouts" onclick="set_layout(m.value)">
+          <b>{m.name}</b><span class="muted">{m.desc}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ---------- engine: rendering engine + default search engine ---------- -->
+    <div w-if="setup_current == 'engine'" class="wstep">
+      <h2 class="wh">Browser engine</h2>
+      <div class="grid2">
+        <button class="mcard" class:on="m.selected" w-for="m in setup_backends" onclick="setup_set_backend(m.value)">
+          <b>{m.name}</b><span class="muted">{m.desc}</span>
+        </button>
+      </div>
+      <h2 class="wh">Default search engine</h2>
+      <div class="chips">
+        <button class="btn" class:on="e.is_default" w-for="e in engines" onclick="set_default_engine(e.id)">{e.name}</button>
+      </div>
+    </div>
+
+    <!-- ---------- comps: the 8 core components (Advanced and up) ---------- -->
+    <div w-if="setup_current == 'comps'" class="wstep">
+      <h2 class="wh">Core components</h2>
+      <p class="muted">Pick a provider for each one. Continue unlocks when every switched-on component has one.</p>
+
+      <div class="panel comp" w-for="c in setup_comp_rows">
+        <div class="erow">
+          <div class="grow"><b>{c.name}</b><div class="muted">{c.desc}</div></div>
+          <span class="state" class:inst="c.status_set">{c.status}</span>
+          <!-- optional components (Sync, Translation) have an On/Off switch -->
+          <button class="btn on" w-if="c.optional && c.on" onclick="setup_toggle_on(c.id)">On</button>
+          <button class="btn" w-if="c.optional && !c.on" onclick="setup_toggle_on(c.id)">Off</button>
+          <button class="btn" w-if="c.on" onclick="setup_toggle_open(c.id)">{c.button}</button>
+        </div>
+
+        <!-- open row: the provider list -->
+        <div class="provs" w-if="c.open">
+          <button class="opt" class:on="p.chosen" w-for="p in c.providers" onclick="setup_pick_provider(c.id, p.name)">
+            <span class="optn"><b>{p.name}</b> <span class="tag">{p.tag}</span> <span class="tag rec" w-if="p.rec">{p.rec}</span></span>
+            <span class="muted">{p.desc}</span>
+          </button>
+
+          <button class="btn" w-if="!c.adding" onclick="setup_add_open(c.id)">+ Add other option</button>
+          <!-- the little "add your own" form -->
+          <div class="erow" w-if="c.adding">
+            <input class="fld" placeholder="Name" w-model="add_name" aria-label="Name">
+            <input class="fld grow" placeholder="Package ID or URL" w-model="add_url" aria-label="Package ID or URL">
+            <button class="btn pri" onclick="setup_add_save(c.id)">Add</button>
+            <button class="btn" onclick="setup_add_cancel()">Cancel</button>
+          </div>
+          <div class="msg bad" w-if="c.adding">{add_msg}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- look: theme, accent, density, with a live preview ---------- -->
+    <div w-if="setup_current == 'look'" class="wstep">
+      <h2 class="wh">Appearance</h2>
+      <div class="lookrow">
+        <div class="lookopts">
+          <!-- every button changes the REAL settings (theme, accent, text size, corners) -->
+          <div class="frow" w-for="r in setup_look_rows">
+            <span class="lbl">{r.name}</span>
+            <span class="seg"><button class="btn" class:on="o.selected" w-for="o in r.options" onclick="setup_choose(r.key, o.name)">{o.name}</button></span>
+          </div>
+        </div>
+        <!-- a little drawing of the browser that follows the layout / theme / accent / density -->
+        <div class="mock" class:mh="is_horizontal">
+          <div class="mock-nav"><i class="mock-dot"></i><i class="mock-dot"></i><i class="mock-line"></i><i class="mock-line short"></i><i class="mock-line"></i></div>
+          <div class="mock-page"><div class="mock-h"></div><i class="mock-line wide"></i><i class="mock-line wide"></i><i class="mock-line short"></i><div class="mock-btn">Button</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- privacy (Advanced and up) ---------- -->
+    <div w-if="setup_current == 'privacy'" class="wstep">
+      <h2 class="wh">Privacy</h2>
+      <div class="frow" w-for="r in setup_privacy_rows">
+        <span class="lbl">{r.name}</span>
+        <span class="seg"><button class="btn" class:on="o.selected" w-for="o in r.options" onclick="setup_choose(r.key, o.name)">{o.name}</button></span>
+      </div>
+    </div>
+
+    <!-- ---------- net: proxy + DNS (Tinkerer and NERD) ---------- -->
+    <div w-if="setup_current == 'net'" class="wstep">
+      <h2 class="wh">Networking</h2>
+      <div class="frow" w-for="r in setup_net_rows">
+        <span class="lbl">{r.name}</span>
+        <span class="seg"><button class="btn" class:on="o.selected" w-for="o in r.options" onclick="setup_choose(r.key, o.name)">{o.name}</button></span>
+      </div>
+      <!-- these two boxes only show when Manual proxy / Custom DNS is chosen -->
+      <input class="fld mono" w-if="setup_manual_proxy" placeholder="proxy.example:8080" w-model="proxy_host" aria-label="Proxy host">
+      <input class="fld mono" w-if="setup_custom_doh" placeholder="https://dns.example/dns-query" w-model="doh_url" aria-label="DNS over HTTPS address">
+    </div>
+
+    <!-- ---------- mods: starter mods (Advanced and up) ---------- -->
+    <div w-if="setup_current == 'mods'" class="wstep">
+      <h2 class="wh">Starter mods</h2>
+      <p class="muted">Optional. Each one lists what it is allowed to do. You can add or remove mods later in Carbon Bonds.</p>
+      <div class="grid2">
+        <button class="mcard" class:on="m.selected" w-for="m in setup_mods" onclick="setup_toggle_mod(m.id)">
+          <span class="optn"><b>{m.name}</b> <span class="tag">{m.cat}</span></span>
+          <span class="muted">{m.desc}</span>
+          <span class="perm" class:warnt="m.warn">{m.perm}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ---------- review ---------- -->
+    <div w-if="setup_current == 'review'" class="wstep">
+      <h2 class="wh">Review</h2>
+      <div class="panel">
+        <div class="kv" w-for="r in setup_summary"><span class="lbl">{r.k}</span><span>{r.v}</span></div>
+      </div>
+      <!-- NERD mode also shows the settings file that would be written -->
+      <div class="panel" w-if="setup_is_nerd">
+        <div class="ptitle">carbon.toml</div>
+        <pre class="mono tomlbox">{setup_toml}</pre>
+      </div>
+    </div>
+
+    <!-- ---------- install: fake progress bar ---------- -->
+    <div w-if="setup_current == 'install'" class="wstep">
+      <h2 class="wh">{install_title}</h2>
+      <div class="bar big"><div class="bar-in" style="{install_bar}"></div></div>
+      <p class="muted">{install_stage} · {install_pct}%</p>
+    </div>
+
+    <!-- ---------- done ---------- -->
+    <div w-if="setup_current == 'done'" class="wstep">
+      <h2 class="wh">Carbon is ready.</h2>
+      <p class="muted">Nothing was installed. This is a design prototype.</p>
+    </div>
+  </div>
+
+  <!-- ================= footer: progress dots, Back, Continue ================= -->
+  <div class="wfoot">
+    <button class="btn" disabled="{setup_back_disabled}" onclick="setup_back()">Back</button>
+    <div class="grow dots"><i class="pdot" class:on="d.done" w-for="d in setup_dots"></i></div>
+    <button class="btn pri" disabled="{setup_next_disabled}" onclick="setup_next()">{setup_next_label}</button>
+  </div>
+</div>
+</div>
+    <div class="w-view" w-if="v_right == 'bonds'"><!--
+  ==========================================================================================
+  CARBON BONDS SCREEN  (views/bonds.html)          logic: index.rs, section 9
+  ==========================================================================================
+  A make-believe module store. Nothing is downloaded: it only flips flags in index.rs.
+  (All listings are sample data. They are not real packages.)
+
+  Layout:
+    LEFT    views (Discover / Installed / Updates) and categories
+    MIDDLE  search box, tier filter, the Featured card, and the grid of module cards
+    RIGHT   details of the selected module + Install / Update / Remove
+
+  How it works: the lists are `&self` methods in index.rs (bonds_items, bonds_detail ...).
+  They filter the module list using bonds_view / bonds_cat / bonds_tier / bonds_query, so
+  typing in the search box filters live.
+  ==========================================================================================
+-->
+<div class="cr screen" class:light="is_light" style="{root_style}">
+
+  <div class="sh">
+    <button class="btn" onclick="show_browser()">← Back to browser</button>
+    <h1 class="st">Carbon Bonds</h1>
+    <div class="grow"></div>
+    <span class="note">All listings are sample data for this design. Not real packages.</span>
+  </div>
+
+  <div class="cols">
+
+    <!-- ================= LEFT: views + categories ================= -->
+    <div class="panel colL">
+      <button class="node" class:on="v.current" w-for="v in bonds_views" onclick="bonds_set_view(v.name)">
+        <span>{v.name}</span><small>{v.count}</small>
+      </button>
+      <div class="ptitle gap">Categories</div>
+      <button class="node" class:on="c.current" w-for="c in bonds_cats" onclick="bonds_set_cat(c.name)"><span>{c.name}</span></button>
+    </div>
+
+    <!-- ================= MIDDLE: search, filters, cards ================= -->
+    <div class="colM">
+      <div class="erow">
+        <input class="fld grow" placeholder="Search modules" w-model="bonds_query" aria-label="Search modules">
+        <span class="seg">
+          <button class="btn" class:on="t.current" w-for="t in bonds_tiers" onclick="bonds_set_tier(t.name)">{t.name}</button>
+        </span>
+      </div>
+
+      <!-- Featured banner: only on the plain Discover view -->
+      <button class="panel feat" w-if="bonds_show_featured" onclick="bonds_select(bonds_featured.id)">
+        <span class="tag">Featured</span>
+        <b class="ft">{bonds_featured.name}</b>
+        <span class="muted">{bonds_featured.desc}</span>
+        <span class="muted">{bonds_featured.state}</span>
+      </button>
+
+      <!-- the grid. Each card is a button that opens its details on the right. -->
+      <div class="grid2">
+        <button class="mcard" class:on="m.current" w-for="m in bonds_items" onclick="bonds_select(m.id)">
+          <span class="optn"><b>{m.name}</b> <span class="tag">{m.tier}</span></span>
+          <span class="muted">{m.desc}</span>
+          <span class="mfoot"><span class="muted">{m.slot}</span><span class="grow"></span><span class="state" class:inst="m.installed">{m.state}</span></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ================= RIGHT: details ================= -->
+    <div class="panel colR2">
+      <div class="ft">{bonds_detail.name}</div>
+      <div class="optn"><span class="tag">{bonds_detail.tier}</span><span class="tag">Slot: {bonds_detail.slot}</span></div>
+      <div class="muted pgap">{bonds_detail.desc}</div>
+
+      <div class="kv"><span class="lbl">Version</span><span>{bonds_detail.version}</span></div>
+      <div class="kv"><span class="lbl">Works with</span><span>{bonds_detail.compat}</span></div>
+      <div class="kv"><span class="lbl">Permissions</span><span>{bonds_detail.perms}</span></div>
+      <div class="kv"><span class="lbl">Needs</span><span>{bonds_detail.deps}</span></div>
+      <div class="kv"><span class="lbl">Conflicts with</span><span>{bonds_detail.conf}</span></div>
+
+      <!-- warning: another module holds the slot, or the module is experimental -->
+      <div class="note" w-if="bonds_detail.warn">{bonds_detail.warn_text}</div>
+
+      <div class="ptitle gap">Options</div>
+      <button class="kv optrow" w-for="o in bonds_detail.options" onclick="bonds_option()"><span>{o.name}</span><span class="mono">{o.value}</span></button>
+
+      <!-- action buttons: which ones show depends on installed / update state -->
+      <div class="erow gap">
+        <button class="btn pri" w-if="bonds_detail.can_install" onclick="bonds_install()">{bonds_detail.install_label}</button>
+        <button class="btn pri" w-if="bonds_detail.can_update" onclick="bonds_update()">Update</button>
+        <button class="btn" w-if="bonds_detail.installed" onclick="bonds_remove()">Remove</button>
+      </div>
+      <div class="muted">{bonds_note}</div>
+    </div>
+  </div>
+</div>
+</div><div class="w-view" w-if="v_right == 'browser'"><!--
+  ==========================================================================================
+  BROWSER SCREEN  (views/browser.html)
+  ==========================================================================================
+  The main browser window. It is also used as the live preview inside Config and Setup,
+  so everything here follows the shared look settings (theme, accent, text size, radius).
+
+  Page map (top to bottom):
+    1. VERTICAL layout:   left sidebar (tabs, pinned tabs, workspaces) or the collapsed rail
+    2. HORIZONTAL layout: tab strip along the top
+    3. MAIN column:       toolbar + bookmarks (horizontal only), page area, side panel
+    4. STATUS bar:        the "Resource monitor" mod
+    5. OVERLAYS:          address bar, main menu, workspace manager, tab palette
+
+  Classes on the root element switch the "mods" on (see style.css, section MODS):
+    .horz  horizontal layout      .term  terminal navigation      .tree  tree tabs
+  Data comes from index.rs (section 6, BROWSER). Handlers are plain function calls.
+  ==========================================================================================
+-->
+<div class="cr" class:light="is_light" class:horz="is_horizontal" class:term="mod_nav == 'terminal'" class:tree="mod_tabs == 'tree'" style="{root_style}">
+
+  <!-- ===================== VERTICAL: sidebar ===================== -->
+  <div class="side" class:col="!sidebar_open" style="width: {sidebar_px}px" w-if="is_vertical">
+
+    <!-- expanded sidebar -->
+    <div class="side-in" w-if="sidebar_open">
+      <div class="row bar-top">
+        <button class="b" onclick="toggle_sidebar()" aria-label="Collapse sidebar"><x-icon d="M3.5 5h17v14h-17zM9.5 5v14"></x-icon></button>
+        <div class="grow"></div>
+        <button class="b" aria-label="Back"><x-icon d="M15 18l-6-6 6-6"></x-icon></button>
+        <button class="b" disabled aria-label="Forward"><x-icon d="M9 18l6-6-6-6"></x-icon></button>
+        <button class="b" class:sel="loading" onclick="reload()" aria-label="Reload"><x-icon d="M20 12a8 8 0 1 1-2.5-5.8L20 8M20 3v5h-5"></x-icon></button>
+      </div>
+
+      <button class="zurl" onclick="open_omni()" aria-label="Address and search">
+        <span class="prompt mono" w-if="mod_nav == 'terminal'">&gt;</span>
+        <x-icon-sm d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z" w-if="mod_nav != 'terminal'"></x-icon-sm>
+        <span class="h">{cur_host}</span><span class="p">{cur_path}</span>
+      </button>
+
+      <div class="pins">
+        <button class="pin" class:act="t.active" w-for="t in pinned" onclick="pick_tab(t.id)" aria-label="{t.title}"><span class="fv big">{t.fav}</span></button>
+      </div>
+
+      <div class="tabs-scroll">
+        <!-- group header: "Release 0.9", or "~/release-0.9" when Tree tabs is on -->
+        <div class="gh" class:treegh="mod_tabs == 'tree'" w-if="has_group"><i class="gdot" w-if="mod_tabs != 'tree'"></i>{group_label}</div>
+        <div class="tabr" class:act="t.active" class:dis="t.dim" class:ld="t.loading" class:err="t.error" w-for="t in group_tabs">
+          <button class="t" onclick="pick_tab(t.id)"><span class="pre mono" w-if="mod_tabs == 'tree'">{t.pre}</span><span class="fv">{t.fav}</span><span class="tt">{t.title}</span></button>
+          <button class="x" onclick="close_tab(t.id)" aria-label="Close tab"><x-icon-sm d="M18 6L6 18M6 6l12 12"></x-icon-sm></button>
+        </div>
+
+        <div class="sep"></div>
+        <button class="tabr newtab" onclick="new_tab()"><x-icon-sm d="M12 5v14M5 12h14"></x-icon-sm><span>New Tab</span></button>
+
+        <div class="tabr" class:act="t.active" class:dis="t.dim" class:ld="t.loading" class:err="t.error" w-for="t in rest_tabs">
+          <button class="t" onclick="pick_tab(t.id)"><span class="pre mono" w-if="mod_tabs == 'tree'">{t.pre}</span><span class="fv">{t.fav}</span><span class="tt">{t.title}</span></button>
+          <button class="x" onclick="close_tab(t.id)" aria-label="Close tab"><x-icon-sm d="M18 6L6 18M6 6l12 12"></x-icon-sm></button>
+        </div>
+      </div>
+
+      <div class="media" w-if="ws == 'research'">
+        <span class="fv yt">Y</span><span class="grow"></span>
+        <x-icon-sm d="M6 5v14M18 5L9 12l9 7z"></x-icon-sm>
+        <x-icon-sm d="M8 5v14M16 5v14"></x-icon-sm>
+        <x-icon-sm d="M18 5v14M6 5l9 7-9 7z"></x-icon-sm>
+      </div>
+
+      <div class="row bar-bottom">
+        <button class="b" onclick="toggle_menu()" aria-label="Main menu"><x-icon d="M4 7h16M4 12h16M4 17h16"></x-icon></button>
+        <button class="b" class:sel="panel_open" onclick="toggle_panel()" aria-label="Extensions"><x-icon d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM15.5 13v7M13 16.5h7"></x-icon></button>
+        <div class="grow"></div>
+        <button class="dot" class:sel="w.current" w-for="w in workspaces" onclick="pick_workspace(w.id)" aria-label="{w.name}"></button>
+        <div class="grow"></div>
+        <button class="b" onclick="open_ws_manager()" aria-label="Workspaces"><x-icon d="M12 5v14M5 12h14"></x-icon></button>
+      </div>
+      <button class="rz" onclick="cycle_sidebar_width()" aria-label="Resize sidebar"></button>
+    </div>
+
+    <!-- collapsed rail -->
+    <div class="rail" w-if="!sidebar_open">
+      <button class="b" onclick="toggle_sidebar()" aria-label="Expand sidebar"><x-icon d="M3.5 5h17v14h-17zM9.5 5v14"></x-icon></button>
+      <div class="gap8"></div>
+      <button class="pin rail-pin" class:act="t.active" w-for="t in ws_tabs" onclick="pick_tab(t.id)" aria-label="{t.title}"><span class="fv">{t.fav}</span></button>
+      <button class="b" onclick="new_tab()" aria-label="New tab"><x-icon d="M12 5v14M5 12h14"></x-icon></button>
+      <div class="grow"></div>
+      <button class="dot vdot" class:sel="w.current" w-for="w in workspaces" onclick="pick_workspace(w.id)" aria-label="{w.name}"></button>
+    </div>
+  </div>
+
+  <!-- ===================== HORIZONTAL: tab strip ===================== -->
+  <div class="hstrip" w-if="is_horizontal">
+    <button class="b wsb" style="color: {ws_color}" onclick="open_ws_manager()" aria-label="Workspaces">
+      <x-icon d="{ws_icon}"></x-icon><span class="wsn">{ws_name}</span><x-icon-sm d="M6 9l6 6 6-6"></x-icon-sm>
+    </button>
+    <span class="vsep"></span>
+    <div class="tabr htab" class:act="t.active" class:pinned="t.pinned" class:dis="t.dim" class:ld="t.loading" class:err="t.error" w-for="t in ws_tabs">
+      <button class="t" onclick="pick_tab(t.id)"><span class="fv">{t.fav}</span><span class="tt" w-if="!t.pinned">{t.title}</span></button>
+      <button class="x" w-if="!t.pinned" onclick="close_tab(t.id)" aria-label="Close tab"><x-icon-sm d="M18 6L6 18M6 6l12 12"></x-icon-sm></button>
+    </div>
+    <button class="b hb" onclick="new_tab()" aria-label="New tab"><x-icon d="M12 5v14M5 12h14"></x-icon></button>
+    <div class="grow"></div>
+    <button class="b hb" onclick="toggle_palette()" aria-label="Search tabs"><x-icon d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20.5 20.5l-4.6-4.6"></x-icon></button>
+  </div>
+
+  <!-- ===================== main column ===================== -->
+  <div class="main">
+
+    <!-- horizontal toolbar -->
+    <div class="tb" w-if="is_horizontal">
+      <button class="b" aria-label="Back"><x-icon d="M15 18l-6-6 6-6"></x-icon></button>
+      <button class="b" disabled aria-label="Forward"><x-icon d="M9 18l6-6-6-6"></x-icon></button>
+      <button class="b" class:sel="loading" onclick="reload()" aria-label="Reload"><x-icon d="M20 12a8 8 0 1 1-2.5-5.8L20 8M20 3v5h-5"></x-icon></button>
+      <div class="url" onclick="open_omni()">
+        <span class="prompt mono" w-if="mod_nav == 'terminal'">&gt;</span>
+        <x-icon-sm d="M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z" w-if="mod_nav != 'terminal'"></x-icon-sm>
+        <button class="urlbtn" aria-label="Address and search"><span class="h">{cur_host}</span><span class="p">{cur_path}</span></button>
+        <button class="eng" onclick="open_omni()" aria-label="Search engine"><span class="mono eks">{engine_key}</span>{engine_name}</button>
+      </div>
+      <!-- Minimal toolbar mod hides the next three buttons -->
+      <button class="b" w-if="mod_toolbar != 'minimal'" onclick="toggle_panel()" aria-label="Extensions"><x-icon d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM15.5 13v7M13 16.5h7"></x-icon></button>
+      <button class="b" w-if="mod_toolbar != 'minimal'" aria-label="Privacy: 12 trackers blocked"><x-icon d="M12 3l7.5 2.8v5.7c0 4.6-3.1 7.7-7.5 9.5-4.4-1.8-7.5-4.9-7.5-9.5V5.8z"></x-icon></button>
+      <button class="b" aria-label="Downloads"><x-icon d="M12 4v11M7.5 11L12 15.5 16.5 11M5 20h14"></x-icon></button>
+      <button class="b" w-if="mod_toolbar != 'minimal'" aria-label="Profile"><span class="fv avatar">A</span></button>
+      <button class="b" onclick="toggle_menu()" aria-label="Main menu"><x-icon d="M4 7h16M4 12h16M4 17h16"></x-icon></button>
+    </div>
+    <div class="bm" w-if="is_horizontal">
+      <button class="b bmb" w-for="x in bookmarks"><span class="fv tiny">{x.letter}</span>{x.a}</button>
+    </div>
+
+    <!-- content row: page + optional panels -->
+    <div class="cw">
+      <div class="card sidepanel left" w-if="panel_open && is_horizontal">
+        <div class="row ptabs"><button class="b" class:sel="p.current" w-for="p in panel_tabs" onclick="pick_panel_tab(p.key)" aria-label="{p.name}"><x-icon d="{p.icon}"></x-icon></button></div>
+        <div class="gh">{panel_title}</div>
+        <div class="li" w-for="r in panel_rows"><span class="ell">{r.a}</span><small>{r.b}</small></div>
+      </div>
+
+      <div class="pane">
+        <!-- article -->
+        <div w-if="page == 'article'">
+          <div class="pnav"><b>Field Notes</b><span>Essays</span><span>Archive</span><span>About</span></div>
+          <div class="pg">
+            <div class="hero">Illustration · sample page</div>
+            <h1>{cur_title}</h1>
+            <div class="by">Mara Ellison · 9 min read · sample article</div>
+            <p>Software gets louder when nobody is allowed to remove anything. Every release adds a button, and every button wants a place near the top. After a few years the window looks busy even when you are doing nothing at all.</p>
+            <blockquote>A quiet interface is not an empty one. It is one where each thing on screen earned its spot.</blockquote>
+            <p>We kept a simple rule while drafting the new layout: if you cannot say who needs it every day, it moves into a menu. The surprising result was that people stopped hunting for things. They knew where to look because there was less to look through.</p>
+            <p>The second rule was ownership. Anything that sits in your way should be something you can swap out, hide or rearrange without asking permission.</p>
+          </div>
+        </div>
+
+        <!-- docs -->
+        <div w-if="page == 'docs'">
+          <div class="pnav"><b>Carbon Docs</b><span>Guide</span><span>Reference</span><span>Bonds</span></div>
+          <div class="docs">
+            <div class="toc"><b>Modules</b><span>Overview</span><span>Module contracts</span><span>Slots</span><span>Permissions</span></div>
+            <div class="pg docpg">
+              <h1 class="h1s">{cur_title}</h1>
+              <p>A module fills one slot in the browser, such as the address bar or the tab list. It receives state and emits events, and never reaches into other modules.</p>
+              <code class="dcode">slot: "tabs"<br>needs: ["tabs.read", "tabs.move"]<br>emits: ["tab.select", "tab.close"]</code>
+              <p>Two modules cannot hold the same slot. Installing a second one offers to replace the first and keeps your previous setup so you can restore it.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- repo -->
+        <div w-if="page == 'repo'">
+          <div class="pnav"><b>carbon-core</b><span>Code</span><span>Issues</span><span>Pull requests</span></div>
+          <div class="pg wide">
+            <h1 class="h1s">{cur_title}</h1>
+            <div class="by">Opened by an example contributor · sample issue</div>
+            <p>When a tab group is restored after a crash, tabs lose their tree depth and come back as a flat list. Expected: depth is restored along with the group.</p>
+            <code class="dcode">1. open three tabs from a link in the first one<br>2. force quit<br>3. restore session → depth is gone</code>
+            <p>Likely related to how the tab module reports parent ids on close.</p>
+          </div>
+        </div>
+
+        <!-- search results -->
+        <div w-if="page == 'results'">
+          <div class="pnav"><b>{results_engine}</b><span>All</span><span>Images</span><span>News</span></div>
+          <div class="pg narrowpg">
+            <div class="by">Results for “{results_query}” · sample results page, not a real search</div>
+            <div class="res"><div class="u">carbon.example › docs</div><div class="tt2">Module contracts · Carbon docs</div><div class="ds">How a module fills a slot, which permissions it asks for and how replacement works.</div></div>
+            <div class="res"><div class="u">notes.example › quiet-interfaces</div><div class="tt2">On quiet interfaces</div><div class="ds">An essay on removing buttons until people stop hunting for things.</div></div>
+            <div class="res"><div class="u">ux.example › tree-tabs</div><div class="tt2">Tree-style tabs, ten years on</div><div class="ds">What worked, what did not, and why people keep coming back to them.</div></div>
+          </div>
+        </div>
+
+        <!-- new-tab page, calm version (default dashboard) -->
+        <div class="newtab-pg" w-if="page == 'newtab' && mod_dash == 'default'">
+          <div class="calm">
+            <div class="greet">Good evening</div>
+            <div class="url big-url" onclick="open_omni()"><x-icon-sm d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20.5 20.5l-4.6-4.6"></x-icon-sm><span>Search {engine_name} or enter address</span></div>
+            <div class="row tiles">
+              <button class="b tile" w-for="x in bookmarks"><span class="fv tilefv">{x.letter}</span><span class="tilet">{x.a}</span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- new-tab page, "Widget dashboard" mod: a grid of cards -->
+        <div class="newtab-pg" w-if="page == 'newtab' && mod_dash == 'widgets'">
+          <div class="wgrid">
+            <div class="card wcard">
+              <div class="wt">Bookmarks</div>
+              <div class="li" w-for="x in bookmarks"><span class="fv tiny">{x.letter}</span><span class="ell">{x.a}</span></div>
+            </div>
+            <div class="card wcard">
+              <div class="wt">Weather</div>
+              <div class="wbig">18°</div>
+              <div class="wsmall">Partly cloudy · sample data</div>
+            </div>
+            <div class="card wcard">
+              <div class="wt">Today</div>
+              <div class="li"><span class="mono">09:30</span><span>Standup</span></div>
+              <div class="li"><span class="mono">13:00</span><span>Module review</span></div>
+              <div class="li"><span class="mono">16:15</span><span>Release notes</span></div>
+            </div>
+            <div class="card wcard">
+              <div class="wt">System</div>
+              <div class="wsmall">CPU</div><div class="bar"><div class="bar-in" style="width: 22%"></div></div>
+              <div class="wsmall">Memory</div><div class="bar"><div class="bar-in" style="width: 48%"></div></div>
+              <div class="wsmall">Disk</div><div class="bar"><div class="bar-in" style="width: 61%"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- error -->
+        <div class="pg errpg" w-if="page == 'err'">
+          <h1 class="errh">This page did not load</h1>
+          <p>The connection to {cur_host} was reset. Your other tabs are unaffected.</p>
+          <button class="b try" onclick="reload()">Try again</button>
+        </div>
+
+        <!-- reader mode -->
+        <div class="reader" w-if="reader">
+          <div class="reader-in">
+            <div class="row reader-top"><span>Reader mode</span><span>Aa</span><span>9 min</span><span class="grow"></span><button class="b" onclick="close_reader()" aria-label="Close reader"><x-icon-sm d="M18 6L6 18M6 6l12 12"></x-icon-sm></button></div>
+            <h1 class="reader-h">On quiet interfaces</h1>
+            <p class="reader-p">Software gets louder when nobody is allowed to remove anything. Every release adds a button, and every button wants a place near the top.</p>
+            <p class="reader-p">We kept a simple rule while drafting the new layout: if you cannot say who needs it every day, it moves into a menu.</p>
+          </div>
+        </div>
+
+        <!-- picture in picture -->
+        <div class="pip" w-if="pip">
+          <div class="pip-body"><x-icon d="M8 5v14l11-7z"></x-icon></div>
+          <div class="row pip-bar"><span class="grow">Sample video · picture-in-picture</span><button class="b" onclick="close_pip()" aria-label="Close"><x-icon-sm d="M18 6L6 18M6 6l12 12"></x-icon-sm></button></div>
+        </div>
+      </div>
+
+      <div class="pane split" w-if="split">
+        <div class="pnav"><b>Carbon Docs</b></div>
+        <div class="pg splitpg">
+          <h1 class="h1s">Config reference</h1>
+          <p>Split view keeps two pages side by side. Drag the divider to resize, or drop a tab on either side.</p>
+          <code class="dcode">layout: "vertical"<br>search.default: "ddg"</code>
+        </div>
+      </div>
+
+      <div class="card sidepanel" w-if="panel_open && is_vertical">
+        <div class="row ptabs"><button class="b" class:sel="p.current" w-for="p in panel_tabs" onclick="pick_panel_tab(p.key)" aria-label="{p.name}"><x-icon d="{p.icon}"></x-icon></button></div>
+        <div class="gh">{panel_title}</div>
+        <div class="li" w-for="r in panel_rows"><span class="ell">{r.a}</span><small>{r.b}</small></div>
+      </div>
+    </div>
+
+    <!-- ===================== STATUS bar: "Resource monitor" mod ===================== -->
+    <div class="status mono" w-if="mod_status == 'monitor'">
+      <span>net up 14ms</span><span>mem 1.2G</span><span>cpu 6%</span><span>procs {tab_count}</span>
+      <span>12 blocked</span><span>dl 42%</span><span class="grow"></span><span>sample data</span>
+    </div>
+  </div>
+
+  <!-- ===================== overlays ===================== -->
+
+  <!-- address bar / command bar -->
+  <button class="cbk" w-if="omni_open" onclick="close_omni()" aria-label="Close"></button>
+  <div class="cbar" w-if="omni_open">
+    <div class="row cin">
+      <x-icon d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20.5 20.5l-4.6-4.6"></x-icon>
+      <input class="qin" placeholder="Search or enter address" w-model="q" onkeydown.enter="go()" onkeydown.escape="close_omni()" autofocus>
+      <button class="eng" onclick="cycle_engine()" aria-label="Change search engine"><span class="mono eks">{engine_key}</span>{engine_name}</button>
+    </div>
+    <div class="sugs">
+      <button class="li" class:f="s.focus" w-for="(s, i) in suggestions" onclick="pick_suggestion(i)">
+        <x-icon-sm d="{s.icon}"></x-icon-sm><span class="ell">{s.label}</span><small>{s.hint}</small>
+      </button>
+    </div>
+    <div class="row chiprow">
+      <span>Search with</span>
+      <button class="eng chip" class:act="c.current" w-for="c in chips" onclick="set_engine(c.key)"><span class="mono eks">{c.short}</span></button>
+    </div>
+  </div>
+
+  <!-- main menu -->
+  <button class="cbk clear" w-if="menu_open" onclick="toggle_menu()" aria-label="Close menu"></button>
+  <div class="menu" class:menu-h="is_horizontal" w-if="menu_open">
+    <div w-for="m in menu_items">
+      <hr w-if="m.rule">
+      <button class="li mi" w-if="!m.rule" onclick="menu_action(m.key)"><span>{m.label}</span><small>{m.hint}</small></button>
+    </div>
+  </div>
+
+  <!-- workspace manager -->
+  <div class="sc" w-if="ws_manager">
+    <div class="dlg">
+      <div class="row dlg-head"><b class="dlg-title">Workspaces</b><button class="b" onclick="close_ws_manager()" aria-label="Close"><x-icon d="M18 6L6 18M6 6l12 12"></x-icon></button></div>
+      <div class="row wsrow" class:cur="w.current" w-for="w in workspaces">
+        <button class="b" style="color: {w.color}" onclick="pick_workspace(w.id)" aria-label="Switch"><x-icon d="{w.icon}"></x-icon></button>
+        <div class="grow"><div class="wsname">{w.name}</div><div class="wsmeta">{w.tabs} tabs · search: {w.engine_name}</div></div>
+        <button class="b" aria-label="Rename">Rename</button>
+        <button class="b" aria-label="Icon and colour">Icon</button>
+      </div>
+      <div class="row newws"><x-icon d="M12 5v14M5 12h14"></x-icon><span>New workspace</span><span class="grow"></span><span class="newws-note">Own tabs, icon, colour, search engine and modules</span></div>
+    </div>
+  </div>
+
+  <!-- tab search palette -->
+  <div class="sc top" w-if="palette">
+    <div class="dlg pal">
+      <div class="row palhead"><x-icon d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20.5 20.5l-4.6-4.6"></x-icon><span>Search tabs, bookmarks and commands</span></div>
+      <div class="sugs">
+        <button class="li f" onclick="toggle_palette()"><span>Switch to tab…</span><small class="kbd">ctrl k</small></button>
+        <button class="li" onclick="toggle_palette()"><span>New workspace</span></button>
+        <button class="li" onclick="toggle_palette()"><span>Search with another engine</span><small class="kbd">!</small></button>
+        <button class="li" onclick="toggle_palette()"><span>Open Carbon Bonds</span></button>
+        <button class="li" onclick="toggle_palette()"><span>Open Carbon Config</span></button>
+        <button class="li" onclick="toggle_palette()"><span>Switch layout</span><small class="kbd">ctrl shift l</small></button>
+      </div>
+    </div>
+  </div>
+</div>
+</div><div class="w-view" w-if="v_right == 'config-left'"><!--
+  CARBON CONFIG: left column  (views/config-left.html)
+  The "component hierarchy": one line per slot of the browser. Clicking a line selects it
+  (config_select in index.rs) and the right column shows that slot's options.
+-->
+<div class="cr cfgwrap cfgL" class:light="is_light" style="{root_style}">
+  <div class="panel colL">
+    <div class="ptitle">Browser</div>
+    <!-- one line per slot. n.current highlights the selected one -->
+    <button class="node" class:on="n.current" w-for="n in config_tree" onclick="config_select(n.key)">
+      <span class="ell">{n.name}</span><small>{n.state}</small>
+    </button>
+  </div>
+</div>
+</div><div class="w-view" w-if="v_right == 'config-right'"><!--
+  CARBON CONFIG: right column  (views/config-right.html)      logic: index.rs, section 8
+  Three boxes: the selected slot's choices, Appearance, and the settings text.
+  Picking an option writes mod_nav / mod_tabs / mod_toolbar / mod_dash / mod_status, and
+  views/browser.html reads those fields, so the preview in the middle changes at once.
+-->
+<div class="cr cfgwrap cfgR" class:light="is_light" style="{root_style}">
+    <div class="colR">
+
+        <!-- ---- the selected slot ---- -->
+      <div class="panel">
+        <div class="ptitle">{config_title}</div>
+        <div class="muted pgap">{config_note}</div>
+
+        <!-- choices (only for slots that have mods) -->
+        <button class="opt" class:on="o.current" w-for="o in config_options" onclick="config_pick(o.value)">
+          <span class="optn"><b>{o.name}</b> <span class="tag">{o.src}</span></span>
+          <span class="muted">{o.desc}</span>
+        </button>
+
+        <!-- the Sidebar slot: show or hide the bookmarks/history panel -->
+        <button class="btn" w-if="config_is_side" onclick="toggle_panel()">{panel_button_label}</button>
+      </div>
+
+      <!-- ---- appearance ---- -->
+      <div class="panel">
+        <div class="ptitle">Appearance</div>
+
+        <div class="frow"><span class="lbl">Theme</span>
+          <span class="seg">
+            <button class="btn" class:on="is_dark" onclick="set_theme('dark')">Dark</button>
+            <button class="btn" class:on="is_light" onclick="set_theme('light')">Light</button>
+          </span>
+        </div>
+
+        <div class="frow"><span class="lbl">Layout</span>
+          <span class="seg">
+            <button class="btn" class:on="is_vertical" onclick="set_layout('vertical')">Vertical</button>
+            <button class="btn" class:on="is_horizontal" onclick="set_layout('horizontal')">Horizontal</button>
+          </span>
+        </div>
+
+        <div class="frow"><span class="lbl">Accent</span>
+          <span class="seg">
+            <!-- each dot is coloured by its own value: style="background: {s.color}" -->
+            <button class="swatch" class:on="s.current" w-for="s in accent_swatches" style="background: {s.color}" onclick="set_accent(s.name)" aria-label="{s.name}"></button>
+          </span>
+        </div>
+
+        <!-- sliders write straight into font_size / radius (w-model), the preview follows -->
+        <div class="frow"><span class="lbl">Text size <span class="mono">{font_size}</span></span>
+          <input type="range" class="rng" min="12" max="16" w-model="font_size" aria-label="Text size">
+        </div>
+        <div class="frow"><span class="lbl">Corners <span class="mono">{radius}</span></span>
+          <input type="range" class="rng" min="0" max="20" w-model="radius" aria-label="Corner radius">
+        </div>
+
+        <div class="frow"><span class="lbl">Animations</span>
+          <button class="btn" onclick="toggle_animations()">{animations_label}</button>
+        </div>
+      </div>
+
+      <!-- ---- settings text ---- -->
+      <div class="panel">
+        <div class="ptitle">Settings text</div>
+        <!-- Edit it and press Apply. Anything it does not understand is ignored. -->
+        <textarea class="fld mono jsonbox" w-model="config_edit" aria-label="Settings text"></textarea>
+        <div class="erow">
+          <button class="btn pri" onclick="config_apply()">Apply</button>
+          <button class="btn" onclick="config_reset()">Restore defaults</button>
+          <span class="muted">{config_msg}</span>
+        </div>
+      </div>
+    </div>
+</div>
+</div><div class="w-view" w-if="v_right == 'config-top'"><!--
+  CARBON CONFIG: top bar  (views/config-top.html)
+  ------------------------------------------------------------------------------------------
+  The Config screen is built from FOUR views placed side by side by index.html:
+      config-top    this bar
+      config-left   the component hierarchy (which slot to change)
+      browser       the REAL browser, in the middle, as a live preview
+      config-right  options for the selected slot, appearance, settings text
+  Which views are shown for each screen is decided by v_top/v_left/v_main/v_right in index.rs.
+-->
+<div class="cr cfgwrap" class:light="is_light" style="{root_style}">
+  <div class="sh">
+    <button class="btn" onclick="show_browser()">← Back to browser</button>
+    <h1 class="st">Carbon Config</h1>
+    <div class="grow"></div>
+    <span class="muted">Click around in the preview: it is the real browser.</span>
+  </div>
+</div>
+</div><div class="w-view" w-if="v_right == 'none'"><!-- Empty on purpose: the "none" view, used by index.html for a slot that should show nothing. -->
+</div><div class="w-view" w-if="v_right == 'search'"><!--
+  ==========================================================================================
+  SEARCH ENGINES SCREEN  (views/search.html)       logic: index.rs, section 7
+  ==========================================================================================
+  Three boxes:
+    1. The engine list      one row per engine: default dot, name, shortcut, URL, move, remove
+    2. Add a search engine  a small form with validation messages
+    3. Per workspace        each workspace can use its own engine (click to cycle)
+  Under them: a test line that shows the URL the default engine would open.
+
+  The shortcut and URL boxes are bound with w-model="e.kw" / "e.url". "e" is the row of the
+  w-for loop, so typing edits that engine directly. The address bar chips in the browser read
+  the same list, so a change here shows up there straight away.
+  ==========================================================================================
+-->
+<div class="cr screen" class:light="is_light" style="{root_style}">
+
+  <!-- header: back button + title -->
+  <div class="sh">
+    <button class="btn" onclick="show_browser()">← Back to browser</button>
+    <h1 class="st">Search engines</h1>
+    <div class="grow"></div>
+    <span class="muted">Type a shortcut before your search, like <span class="mono">!k cats</span>, to use that engine once.</span>
+  </div>
+
+  <div class="sbody">
+
+    <!-- ---------- 1. engine list ---------- -->
+    <div class="panel">
+      <div class="ptitle">Engines</div>
+      <div class="erow ehead">
+        <span class="ecol-dot"></span><span class="ecol-name">Name</span><span class="ecol-kw">Shortcut</span><span class="grow">Address (use %s for the search)</span><span class="ecol-act"></span>
+      </div>
+
+      <!-- one row per engine. i = the row number, passed to the move/remove handlers -->
+      <div class="erow" w-for="(e, i) in engines">
+        <!-- the round button = "make this the default". Filled when it is the default. -->
+        <button class="rdot" class:on="e.is_default" onclick="set_default_engine(e.id)" aria-label="Make default"></button>
+        <span class="ecol-name"><b>{e.name}</b> <span class="tag">{e.tag}</span></span>
+        <input class="fld mono ecol-kw" w-model="e.kw" aria-label="Shortcut">
+        <input class="fld mono grow" w-model="e.url" aria-label="Address">
+        <span class="ecol-act">
+          <button class="btn sm" onclick="move_engine_up(i)" aria-label="Move up">↑</button>
+          <button class="btn sm" onclick="move_engine_down(i)" aria-label="Move down">↓</button>
+          <button class="btn sm" onclick="remove_engine(i)">Remove</button>
+        </span>
+      </div>
+    </div>
+
+    <!-- ---------- 2. add a search engine ---------- -->
+    <div class="panel">
+      <div class="ptitle">Add a search engine</div>
+      <div class="erow">
+        <input class="fld" placeholder="Name" w-model="new_name" aria-label="Name">
+        <input class="fld mono" placeholder="!shortcut" w-model="new_kw" aria-label="Shortcut">
+        <input class="fld mono grow" placeholder="https://example.com/search?q=%s" w-model="new_url" aria-label="Address">
+        <button class="btn pri" onclick="add_engine()">Add engine</button>
+      </div>
+      <!-- green when it worked, red when the form was wrong -->
+      <div class="msg" class:ok="new_ok" class:bad="!new_ok">{new_msg}</div>
+    </div>
+
+    <!-- ---------- 3. per workspace ---------- -->
+    <div class="panel">
+      <div class="ptitle">Per workspace</div>
+      <div class="erow" w-for="r in ws_engine_rows">
+        <span class="ecol-name"><b>{r.name}</b></span>
+        <!-- click to step through: (default) → each engine → back to (default) -->
+        <button class="btn" onclick="cycle_workspace_engine(r.id)">{r.engine}</button>
+      </div>
+    </div>
+
+    <div class="muted mono">test: "carbon browser" → {engine_test}</div>
+  </div>
+</div>
+</div><div class="w-view" w-if="v_right == 'setup'"><!--
+  ==========================================================================================
+  INITIAL SETUP SCREEN  (views/setup.html)         logic: index.rs, section 10
+  ==========================================================================================
+  The first-run wizard. ONE step is shown at a time. Which step is decided by `setup_current`
+  (a method in index.rs that returns "welcome", "mode", "layout", ...). Each block below is
+  wrapped in w-if="setup_current == 'name'", so to add or edit a step, find its block here
+  and its name in `setup_steps()` in index.rs.
+
+  Steps (the mode you pick on step 2 adds or removes some):
+    welcome  mode  layout  engine  [comps]  look  [privacy]  [net]  [mods]  review  install  done
+
+  The footer (dots, Back, Continue) is always the same. Nothing is installed for real: the
+  install step is a progress bar driven by on_tick() in index.rs.
+  ==========================================================================================
+-->
+<div class="cr screen" class:light="is_light" style="{root_style}">
+
+  <div class="sh">
+    <button class="btn" onclick="show_browser()">← Back to browser</button>
+    <h1 class="st">Initial setup</h1>
+    <div class="grow"></div>
+    <span class="muted">{setup_step_label}</span>
+  </div>
+
+  <div class="sbody wiz">
+
+    <!-- ---------- welcome ---------- -->
+    <div w-if="setup_current == 'welcome'" class="wstep">
+      <h2 class="wh">Welcome to Carbon</h2>
+      <p class="muted">A browser you can take apart. This takes a few minutes, and you can change everything later in Carbon Config.</p>
+    </div>
+
+    <!-- ---------- mode: how many questions to ask ---------- -->
+    <div w-if="setup_current == 'mode'" class="wstep">
+      <h2 class="wh">How much do you want to choose?</h2>
+      <div class="grid2">
+        <button class="mcard" class:on="m.selected" w-for="m in setup_modes" onclick="setup_set_mode(m.value)">
+          <b>{m.name}</b><span class="muted">{m.desc}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ---------- layout: vertical or horizontal ---------- -->
+    <div w-if="setup_current == 'layout'" class="wstep">
+      <h2 class="wh">Choose a layout</h2>
+      <div class="grid2">
+        <!-- these buttons change the real layout, so the preview on the Look step matches -->
+        <button class="mcard" class:on="m.selected" w-for="m in setup_layouts" onclick="set_layout(m.value)">
+          <b>{m.name}</b><span class="muted">{m.desc}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ---------- engine: rendering engine + default search engine ---------- -->
+    <div w-if="setup_current == 'engine'" class="wstep">
+      <h2 class="wh">Browser engine</h2>
+      <div class="grid2">
+        <button class="mcard" class:on="m.selected" w-for="m in setup_backends" onclick="setup_set_backend(m.value)">
+          <b>{m.name}</b><span class="muted">{m.desc}</span>
+        </button>
+      </div>
+      <h2 class="wh">Default search engine</h2>
+      <div class="chips">
+        <button class="btn" class:on="e.is_default" w-for="e in engines" onclick="set_default_engine(e.id)">{e.name}</button>
+      </div>
+    </div>
+
+    <!-- ---------- comps: the 8 core components (Advanced and up) ---------- -->
+    <div w-if="setup_current == 'comps'" class="wstep">
+      <h2 class="wh">Core components</h2>
+      <p class="muted">Pick a provider for each one. Continue unlocks when every switched-on component has one.</p>
+
+      <div class="panel comp" w-for="c in setup_comp_rows">
+        <div class="erow">
+          <div class="grow"><b>{c.name}</b><div class="muted">{c.desc}</div></div>
+          <span class="state" class:inst="c.status_set">{c.status}</span>
+          <!-- optional components (Sync, Translation) have an On/Off switch -->
+          <button class="btn on" w-if="c.optional && c.on" onclick="setup_toggle_on(c.id)">On</button>
+          <button class="btn" w-if="c.optional && !c.on" onclick="setup_toggle_on(c.id)">Off</button>
+          <button class="btn" w-if="c.on" onclick="setup_toggle_open(c.id)">{c.button}</button>
+        </div>
+
+        <!-- open row: the provider list -->
+        <div class="provs" w-if="c.open">
+          <button class="opt" class:on="p.chosen" w-for="p in c.providers" onclick="setup_pick_provider(c.id, p.name)">
+            <span class="optn"><b>{p.name}</b> <span class="tag">{p.tag}</span> <span class="tag rec" w-if="p.rec">{p.rec}</span></span>
+            <span class="muted">{p.desc}</span>
+          </button>
+
+          <button class="btn" w-if="!c.adding" onclick="setup_add_open(c.id)">+ Add other option</button>
+          <!-- the little "add your own" form -->
+          <div class="erow" w-if="c.adding">
+            <input class="fld" placeholder="Name" w-model="add_name" aria-label="Name">
+            <input class="fld grow" placeholder="Package ID or URL" w-model="add_url" aria-label="Package ID or URL">
+            <button class="btn pri" onclick="setup_add_save(c.id)">Add</button>
+            <button class="btn" onclick="setup_add_cancel()">Cancel</button>
+          </div>
+          <div class="msg bad" w-if="c.adding">{add_msg}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- look: theme, accent, density, with a live preview ---------- -->
+    <div w-if="setup_current == 'look'" class="wstep">
+      <h2 class="wh">Appearance</h2>
+      <div class="lookrow">
+        <div class="lookopts">
+          <!-- every button changes the REAL settings (theme, accent, text size, corners) -->
+          <div class="frow" w-for="r in setup_look_rows">
+            <span class="lbl">{r.name}</span>
+            <span class="seg"><button class="btn" class:on="o.selected" w-for="o in r.options" onclick="setup_choose(r.key, o.name)">{o.name}</button></span>
+          </div>
+        </div>
+        <!-- a little drawing of the browser that follows the layout / theme / accent / density -->
+        <div class="mock" class:mh="is_horizontal">
+          <div class="mock-nav"><i class="mock-dot"></i><i class="mock-dot"></i><i class="mock-line"></i><i class="mock-line short"></i><i class="mock-line"></i></div>
+          <div class="mock-page"><div class="mock-h"></div><i class="mock-line wide"></i><i class="mock-line wide"></i><i class="mock-line short"></i><div class="mock-btn">Button</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------- privacy (Advanced and up) ---------- -->
+    <div w-if="setup_current == 'privacy'" class="wstep">
+      <h2 class="wh">Privacy</h2>
+      <div class="frow" w-for="r in setup_privacy_rows">
+        <span class="lbl">{r.name}</span>
+        <span class="seg"><button class="btn" class:on="o.selected" w-for="o in r.options" onclick="setup_choose(r.key, o.name)">{o.name}</button></span>
+      </div>
+    </div>
+
+    <!-- ---------- net: proxy + DNS (Tinkerer and NERD) ---------- -->
+    <div w-if="setup_current == 'net'" class="wstep">
+      <h2 class="wh">Networking</h2>
+      <div class="frow" w-for="r in setup_net_rows">
+        <span class="lbl">{r.name}</span>
+        <span class="seg"><button class="btn" class:on="o.selected" w-for="o in r.options" onclick="setup_choose(r.key, o.name)">{o.name}</button></span>
+      </div>
+      <!-- these two boxes only show when Manual proxy / Custom DNS is chosen -->
+      <input class="fld mono" w-if="setup_manual_proxy" placeholder="proxy.example:8080" w-model="proxy_host" aria-label="Proxy host">
+      <input class="fld mono" w-if="setup_custom_doh" placeholder="https://dns.example/dns-query" w-model="doh_url" aria-label="DNS over HTTPS address">
+    </div>
+
+    <!-- ---------- mods: starter mods (Advanced and up) ---------- -->
+    <div w-if="setup_current == 'mods'" class="wstep">
+      <h2 class="wh">Starter mods</h2>
+      <p class="muted">Optional. Each one lists what it is allowed to do. You can add or remove mods later in Carbon Bonds.</p>
+      <div class="grid2">
+        <button class="mcard" class:on="m.selected" w-for="m in setup_mods" onclick="setup_toggle_mod(m.id)">
+          <span class="optn"><b>{m.name}</b> <span class="tag">{m.cat}</span></span>
+          <span class="muted">{m.desc}</span>
+          <span class="perm" class:warnt="m.warn">{m.perm}</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ---------- review ---------- -->
+    <div w-if="setup_current == 'review'" class="wstep">
+      <h2 class="wh">Review</h2>
+      <div class="panel">
+        <div class="kv" w-for="r in setup_summary"><span class="lbl">{r.k}</span><span>{r.v}</span></div>
+      </div>
+      <!-- NERD mode also shows the settings file that would be written -->
+      <div class="panel" w-if="setup_is_nerd">
+        <div class="ptitle">carbon.toml</div>
+        <pre class="mono tomlbox">{setup_toml}</pre>
+      </div>
+    </div>
+
+    <!-- ---------- install: fake progress bar ---------- -->
+    <div w-if="setup_current == 'install'" class="wstep">
+      <h2 class="wh">{install_title}</h2>
+      <div class="bar big"><div class="bar-in" style="{install_bar}"></div></div>
+      <p class="muted">{install_stage} · {install_pct}%</p>
+    </div>
+
+    <!-- ---------- done ---------- -->
+    <div w-if="setup_current == 'done'" class="wstep">
+      <h2 class="wh">Carbon is ready.</h2>
+      <p class="muted">Nothing was installed. This is a design prototype.</p>
+    </div>
+  </div>
+
+  <!-- ================= footer: progress dots, Back, Continue ================= -->
+  <div class="wfoot">
+    <button class="btn" disabled="{setup_back_disabled}" onclick="setup_back()">Back</button>
+    <div class="grow dots"><i class="pdot" class:on="d.done" w-for="d in setup_dots"></i></div>
+    <button class="btn pri" disabled="{setup_next_disabled}" onclick="setup_next()">{setup_next_label}</button>
+  </div>
+</div>
+</div>
+  </div>
+</div>
+<component name="x-icon-sm"><svg class="ic sm" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{d}"/></svg>
+</component><component name="x-icon"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="{d}"/></svg>
+</component>

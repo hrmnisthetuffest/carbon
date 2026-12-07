@@ -1,0 +1,18 @@
+<!--
+  CARBON CONFIG: top bar  (views/config-top.html)
+  ------------------------------------------------------------------------------------------
+  The Config screen is built from FOUR views placed side by side by index.html:
+      config-top    this bar
+      config-left   the component hierarchy (which slot to change)
+      browser       the REAL browser, in the middle, as a live preview
+      config-right  options for the selected slot, appearance, settings text
+  Which views are shown for each screen is decided by v_top/v_left/v_main/v_right in index.rs.
+-->
+<div class="cr cfgwrap" class:light="is_light" style="{root_style}">
+  <div class="sh">
+    <button class="btn" onclick="show_browser()">← Back to browser</button>
+    <h1 class="st">Carbon Config</h1>
+    <div class="grow"></div>
+    <span class="muted">Click around in the preview: it is the real browser.</span>
+  </div>
+</div>

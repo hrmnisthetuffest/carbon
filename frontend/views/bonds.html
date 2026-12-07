@@ -1,0 +1,92 @@
+<!--
+  ==========================================================================================
+  CARBON BONDS SCREEN  (views/bonds.html)          logic: index.rs, section 9
+  ==========================================================================================
+  A make-believe module store. Nothing is downloaded: it only flips flags in index.rs.
+  (All listings are sample data. They are not real packages.)
+
+  Layout:
+    LEFT    views (Discover / Installed / Updates) and categories
+    MIDDLE  search box, tier filter, the Featured card, and the grid of module cards
+    RIGHT   details of the selected module + Install / Update / Remove
+
+  How it works: the lists are `&self` methods in index.rs (bonds_items, bonds_detail ...).
+  They filter the module list using bonds_view / bonds_cat / bonds_tier / bonds_query, so
+  typing in the search box filters live.
+  ==========================================================================================
+-->
+<div class="cr screen" class:light="is_light" style="{root_style}">
+
+  <div class="sh">
+    <button class="btn" onclick="show_browser()">← Back to browser</button>
+    <h1 class="st">Carbon Bonds</h1>
+    <div class="grow"></div>
+    <span class="note">All listings are sample data for this design. Not real packages.</span>
+  </div>
+
+  <div class="cols">
+
+    <!-- ================= LEFT: views + categories ================= -->
+    <div class="panel colL">
+      <button class="node" class:on="v.current" w-for="v in bonds_views" onclick="bonds_set_view(v.name)">
+        <span>{v.name}</span><small>{v.count}</small>
+      </button>
+      <div class="ptitle gap">Categories</div>
+      <button class="node" class:on="c.current" w-for="c in bonds_cats" onclick="bonds_set_cat(c.name)"><span>{c.name}</span></button>
+    </div>
+
+    <!-- ================= MIDDLE: search, filters, cards ================= -->
+    <div class="colM">
+      <div class="erow">
+        <input class="fld grow" placeholder="Search modules" w-model="bonds_query" aria-label="Search modules">
+        <span class="seg">
+          <button class="btn" class:on="t.current" w-for="t in bonds_tiers" onclick="bonds_set_tier(t.name)">{t.name}</button>
+        </span>
+      </div>
+
+      <!-- Featured banner: only on the plain Discover view -->
+      <button class="panel feat" w-if="bonds_show_featured" onclick="bonds_select(bonds_featured.id)">
+        <span class="tag">Featured</span>
+        <b class="ft">{bonds_featured.name}</b>
+        <span class="muted">{bonds_featured.desc}</span>
+        <span class="muted">{bonds_featured.state}</span>
+      </button>
+
+      <!-- the grid. Each card is a button that opens its details on the right. -->
+      <div class="grid2">
+        <button class="mcard" class:on="m.current" w-for="m in bonds_items" onclick="bonds_select(m.id)">
+          <span class="optn"><b>{m.name}</b> <span class="tag">{m.tier}</span></span>
+          <span class="muted">{m.desc}</span>
+          <span class="mfoot"><span class="muted">{m.slot}</span><span class="grow"></span><span class="state" class:inst="m.installed">{m.state}</span></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ================= RIGHT: details ================= -->
+    <div class="panel colR2">
+      <div class="ft">{bonds_detail.name}</div>
+      <div class="optn"><span class="tag">{bonds_detail.tier}</span><span class="tag">Slot: {bonds_detail.slot}</span></div>
+      <div class="muted pgap">{bonds_detail.desc}</div>
+
+      <div class="kv"><span class="lbl">Version</span><span>{bonds_detail.version}</span></div>
+      <div class="kv"><span class="lbl">Works with</span><span>{bonds_detail.compat}</span></div>
+      <div class="kv"><span class="lbl">Permissions</span><span>{bonds_detail.perms}</span></div>
+      <div class="kv"><span class="lbl">Needs</span><span>{bonds_detail.deps}</span></div>
+      <div class="kv"><span class="lbl">Conflicts with</span><span>{bonds_detail.conf}</span></div>
+
+      <!-- warning: another module holds the slot, or the module is experimental -->
+      <div class="note" w-if="bonds_detail.warn">{bonds_detail.warn_text}</div>
+
+      <div class="ptitle gap">Options</div>
+      <button class="kv optrow" w-for="o in bonds_detail.options" onclick="bonds_option()"><span>{o.name}</span><span class="mono">{o.value}</span></button>
+
+      <!-- action buttons: which ones show depends on installed / update state -->
+      <div class="erow gap">
+        <button class="btn pri" w-if="bonds_detail.can_install" onclick="bonds_install()">{bonds_detail.install_label}</button>
+        <button class="btn pri" w-if="bonds_detail.can_update" onclick="bonds_update()">Update</button>
+        <button class="btn" w-if="bonds_detail.installed" onclick="bonds_remove()">Remove</button>
+      </div>
+      <div class="muted">{bonds_note}</div>
+    </div>
+  </div>
+</div>

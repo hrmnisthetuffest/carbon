@@ -1,0 +1,75 @@
+<!--
+  CARBON CONFIG: right column  (views/config-right.html)      logic: index.rs, section 8
+  Three boxes: the selected slot's choices, Appearance, and the settings text.
+  Picking an option writes mod_nav / mod_tabs / mod_toolbar / mod_dash / mod_status, and
+  views/browser.html reads those fields, so the preview in the middle changes at once.
+-->
+<div class="cr cfgwrap cfgR" class:light="is_light" style="{root_style}">
+    <div class="colR">
+
+        <!-- ---- the selected slot ---- -->
+      <div class="panel">
+        <div class="ptitle">{config_title}</div>
+        <div class="muted pgap">{config_note}</div>
+
+        <!-- choices (only for slots that have mods) -->
+        <button class="opt" class:on="o.current" w-for="o in config_options" onclick="config_pick(o.value)">
+          <span class="optn"><b>{o.name}</b> <span class="tag">{o.src}</span></span>
+          <span class="muted">{o.desc}</span>
+        </button>
+
+        <!-- the Sidebar slot: show or hide the bookmarks/history panel -->
+        <button class="btn" w-if="config_is_side" onclick="toggle_panel()">{panel_button_label}</button>
+      </div>
+
+      <!-- ---- appearance ---- -->
+      <div class="panel">
+        <div class="ptitle">Appearance</div>
+
+        <div class="frow"><span class="lbl">Theme</span>
+          <span class="seg">
+            <button class="btn" class:on="is_dark" onclick="set_theme('dark')">Dark</button>
+            <button class="btn" class:on="is_light" onclick="set_theme('light')">Light</button>
+          </span>
+        </div>
+
+        <div class="frow"><span class="lbl">Layout</span>
+          <span class="seg">
+            <button class="btn" class:on="is_vertical" onclick="set_layout('vertical')">Vertical</button>
+            <button class="btn" class:on="is_horizontal" onclick="set_layout('horizontal')">Horizontal</button>
+          </span>
+        </div>
+
+        <div class="frow"><span class="lbl">Accent</span>
+          <span class="seg">
+            <!-- each dot is coloured by its own value: style="background: {s.color}" -->
+            <button class="swatch" class:on="s.current" w-for="s in accent_swatches" style="background: {s.color}" onclick="set_accent(s.name)" aria-label="{s.name}"></button>
+          </span>
+        </div>
+
+        <!-- sliders write straight into font_size / radius (w-model), the preview follows -->
+        <div class="frow"><span class="lbl">Text size <span class="mono">{font_size}</span></span>
+          <input type="range" class="rng" min="12" max="16" w-model="font_size" aria-label="Text size">
+        </div>
+        <div class="frow"><span class="lbl">Corners <span class="mono">{radius}</span></span>
+          <input type="range" class="rng" min="0" max="20" w-model="radius" aria-label="Corner radius">
+        </div>
+
+        <div class="frow"><span class="lbl">Animations</span>
+          <button class="btn" onclick="toggle_animations()">{animations_label}</button>
+        </div>
+      </div>
+
+      <!-- ---- settings text ---- -->
+      <div class="panel">
+        <div class="ptitle">Settings text</div>
+        <!-- Edit it and press Apply. Anything it does not understand is ignored. -->
+        <textarea class="fld mono jsonbox" w-model="config_edit" aria-label="Settings text"></textarea>
+        <div class="erow">
+          <button class="btn pri" onclick="config_apply()">Apply</button>
+          <button class="btn" onclick="config_reset()">Restore defaults</button>
+          <span class="muted">{config_msg}</span>
+        </div>
+      </div>
+    </div>
+</div>

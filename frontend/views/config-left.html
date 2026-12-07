@@ -1,0 +1,14 @@
+<!--
+  CARBON CONFIG: left column  (views/config-left.html)
+  The "component hierarchy": one line per slot of the browser. Clicking a line selects it
+  (config_select in index.rs) and the right column shows that slot's options.
+-->
+<div class="cr cfgwrap cfgL" class:light="is_light" style="{root_style}">
+  <div class="panel colL">
+    <div class="ptitle">Browser</div>
+    <!-- one line per slot. n.current highlights the selected one -->
+    <button class="node" class:on="n.current" w-for="n in config_tree" onclick="config_select(n.key)">
+      <span class="ell">{n.name}</span><small>{n.state}</small>
+    </button>
+  </div>
+</div>
