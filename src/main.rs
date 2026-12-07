@@ -31,8 +31,6 @@ impl weft::__private::serde::Serialize for Workspace {
         map.serialize_entry("name", &self.name)?;
         map.serialize_entry("icon", &self.icon)?;
         map.serialize_entry("color", &self.color)?;
-        map.serialize_entry("engine", &self.engine)?;
-        map.serialize_entry("engine_name", &self.engine_name)?;
         map.serialize_entry("tabs", &self.tabs)?;
         map.serialize_entry("current", &self.current)?;
         map.end()

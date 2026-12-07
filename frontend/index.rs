@@ -121,8 +121,8 @@ pub struct Workspace {
     pub name: String,
     pub icon: String,         // SVG path
     pub color: String,        // "#E6D5B3"
-    pub engine: String,       // engine id, or "" meaning "use the default engine"
-    pub engine_name: String,  // the engine really used, e.g. "DuckDuckGo" (set by refresh)
+    pub search_engine: String,       // engine id, or "" meaning "use the default engine"
+    pub search_engine_name: String,  // the engine really used, e.g. "DuckDuckGo" (set by refresh)
     pub engine_label: String, // like engine_name, but "Default · DuckDuckGo" when not chosen
     pub tabs: usize,          // how many tabs it holds (set by refresh)
     pub current: bool,        // is this the workspace being viewed (set by refresh)
