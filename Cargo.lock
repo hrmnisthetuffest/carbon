@@ -580,6 +580,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "carbon"
+version = "0.1.0"
+dependencies = [
+ "weft",
+]
+
+[[package]]
 name = "cc"
 version = "1.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2576,13 +2583,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "36820e9051aca1014ddc75770aab4d68bc1e9e632f0f5627c4086bc216fb583b"
 dependencies = [
  "ttf-parser",
-]
-
-[[package]]
-name = "oxide"
-version = "0.1.0"
-dependencies = [
- "weft",
 ]
 
 [[package]]

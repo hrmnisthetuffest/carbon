@@ -103,7 +103,7 @@ These are **visual prototypes with sample data**. None of them is a functional b
 - [x] **HK.3 Decide the package name** — `Cargo.toml` says `oxide`, the product is `carbon`.
   Result: one name used in the crate, binary and window title · Deps: none · Priority: Low · Scope: MVP · Done when: name is decided and applied.
 
-- [ ] **HK.4 Rename the search-engine field** — `Workspace.engine` and `engine_name` mean *search* engine, which can be confused with the browser engine. The spec requires the two to stay separate.
+- [x] **HK.4 Rename the search-engine field** — `Workspace.engine` and `engine_name` mean *search* engine, which can be confused with the browser engine. The spec requires the two to stay separate.
   Result: `search_engine` naming used everywhere · Deps: none · Priority: Medium · Scope: MVP · Done when: grep finds no ambiguous `engine` field on search-related structs.
   > **Beginner how-to:** Open `frontend/index.rs`, find `pub struct Workspace`, rename `engine` to `search_engine` and `engine_name` to `search_engine_name`. Use your editor's Rename feature, then `weftc build` and fix any error it names.
 
